@@ -1,7 +1,7 @@
 # extension/ — XMR20 Wallet for Chrome
 
-Latest ready-made version: **0.1.169** ([install guide](../INSTALL.md)). The source in this folder is the same version:
-`npm run build:extension` builds 0.1.169.
+Latest ready-made version: **0.1.170** ([install guide](../INSTALL.md)). The source in this folder is the same version:
+`npm run build:extension` builds 0.1.170.
 
 The XMR20 Wallet browser extension. It works in Chrome, Brave and Edge. It holds XMR, Mordinals and other XMR721 NFTs,
 XMR20 tokens on Monero, and SOL and Solana tokens. It swaps between them and bridges tokens between the two chains.
@@ -19,7 +19,7 @@ XMR20 tokens on Monero, and SOL and Solana tokens. It swaps between them and bri
    npm run build:extension
    ```
 
-   This makes the folder `extension/dist` and compares every file with the released 0.1.169.
+   This makes the folder `extension/dist` and compares every file with the released 0.1.170.
 3. In Chrome, open `chrome://extensions` and switch on **Developer mode** (top right).
 4. Click **Load unpacked** and choose `extension/dist` (the folder that contains `manifest.json`).
 5. Pin **XMR20 Wallet** from the puzzle-piece menu, open it, and create or import a wallet.
@@ -29,7 +29,7 @@ Chrome runs the wallet from that folder, so don't delete or move it. The extensi
 
 ## Install from a release zip
 
-You can use a ready-made zip instead: `XMR20-Wallet-0.1.169.zip` from the
+You can use a ready-made zip instead: `XMR20-Wallet-0.1.170.zip` from the
 [Releases page](https://github.com/xmr20project/xmr20-wallets/releases). [INSTALL.md](../INSTALL.md) has the steps with
 pictures:
 
@@ -70,7 +70,7 @@ The engine shared with the website wallet and the CLI (token engine, Monero work
 - `background.js`, `sync-runner.js`, `runner-host.js` and `market-runner.html` with `background/build.mjs`;
 - `vendor/` with `../engine/build.mjs` (token workers, holder engine, Monero worker) and the Mordinals worker.
 
-It then compares every file in `dist/` with `release.json`, the SHA-256 of each file of the released 0.1.169, and stops
+It then compares every file in `dist/` with `release.json`, the SHA-256 of each file of the released 0.1.170, and stops
 with an error if a file matches neither the release nor the pinned source-build hash described below.
 
 `npm run build:market` rebuilds `prebuilt/market-wallet.js` and `prebuilt/market-runner.js` from `src/` and checks them
@@ -86,7 +86,7 @@ change the bundles, so each set keeps its own `package-lock.json` and `npm run s
 
 ## Reproducing the release
 
-Built from this source, 52 of the 57 files of 0.1.169 are byte-identical to the release. The other five are the same
+Built from this source, 53 of the 58 files of 0.1.170 are byte-identical to the release. The other five are the same
 code, but not the same bytes:
 
 | File | Difference |

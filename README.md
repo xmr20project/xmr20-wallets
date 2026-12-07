@@ -66,6 +66,11 @@ background runner); the live page offers the site's own wallet.
 
 The settlement is experimental and has not had an independent security review. Trade small amounts.
 
+## What's new in Chrome extension 0.1.170 (7 December 2026)
+
+- **New icon.** The wallet's icon is now [X] on an orange tile, the same as on the Chrome Web Store. The toolbar sizes
+  (16 and 32 pixels, `icons/32.png` is new) use white glyphs so the icon stays sharp that small. Nothing else changed.
+
 ## What's new in Chrome extension 0.1.169 (7 December 2026)
 
 Since 0.1.145:
@@ -212,7 +217,7 @@ Since 0.1.145:
 The [Releases page](https://github.com/xmr20project/xmr20-wallets/releases) has files you can use without building
 anything:
 
-- **`XMR20-Wallet-0.1.169.zip`**: the Chrome extension as released. Unzip it and load it in
+- **`XMR20-Wallet-0.1.170.zip`**: the Chrome extension as released. Unzip it and load it in
   `chrome://extensions` ([step-by-step guide](INSTALL.md)).
 - **`xmr20-cli-0.5.1.zip`** (in the [3 November release](https://github.com/xmr20project/xmr20-wallets/releases/tag/wallets-2026-11-03)): the terminal wallet with its engine already built. You need Node.js 22, then
   `npm install`, `npm run setup` and `./xmr20` ([steps](cli/README.md#ready-made-download)).

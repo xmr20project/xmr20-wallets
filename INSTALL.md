@@ -12,13 +12,13 @@ the standard Chrome setting for installing an extension from a folder.
 ## 1. Download the zip
 
 1. Open the [latest release](https://github.com/xmr20project/xmr20-wallets/releases/latest).
-2. Under **Assets**, click **`XMR20-Wallet-0.1.169.zip`** (the version number may be newer).
+2. Under **Assets**, click **`XMR20-Wallet-0.1.170.zip`** (the version number may be newer).
 
 ## 2. Unzip it into a folder you will keep
 
-- **Mac:** double-click the zip. You get a folder named `XMR20-Wallet-0.1.169`.
+- **Mac:** double-click the zip. You get a folder named `XMR20-Wallet-0.1.170`.
 - **Windows:** right-click the zip, choose **Extract All…**, then **Extract**.
-- **Linux:** `unzip XMR20-Wallet-0.1.169.zip`
+- **Linux:** `unzip XMR20-Wallet-0.1.170.zip`
 
 Move the folder somewhere it can stay, for example your **Documents** folder. Chrome runs the wallet from this folder,
 so don't delete or move it afterwards.
@@ -45,7 +45,7 @@ Three new buttons appear. Click **Load unpacked**.
 
 ![The Load unpacked button, top left of the extensions page](docs/install/2-load-unpacked.png)
 
-Choose the **`XMR20-Wallet-0.1.169`** folder from step 2 and click **Select** (on a Mac, **Select** or **Open**).
+Choose the **`XMR20-Wallet-0.1.170`** folder from step 2 and click **Select** (on a Mac, **Select** or **Open**).
 Choose the folder itself, not a file inside it.
 
 The wallet's card appears. Its ID is always `jigbpnljnmbbkebaopbnnhmiafgnofla`.
@@ -96,8 +96,8 @@ Your wallets stay.
 
 The release page lists the zip's SHA-256 fingerprint in `SHA256SUMS.txt`. To compare:
 
-- **Mac / Linux** (Terminal, in the folder with the zip): `shasum -a 256 XMR20-Wallet-0.1.169.zip`
-- **Windows** (Command Prompt, in that folder): `certutil -hashfile XMR20-Wallet-0.1.169.zip SHA256`
+- **Mac / Linux** (Terminal, in the folder with the zip): `shasum -a 256 XMR20-Wallet-0.1.170.zip`
+- **Windows** (Command Prompt, in that folder): `certutil -hashfile XMR20-Wallet-0.1.170.zip SHA256`
 
 The long code it prints must match the one on the release page exactly.
 

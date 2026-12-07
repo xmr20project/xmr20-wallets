@@ -55,7 +55,7 @@ jobs:
       # The extension bundles take npm packages from several separate sets (extension/README.md, "Why several package sets").
       - name: Install the extension's build packages
         run: npm run setup:extension
-      # Fails unless every file is identical to release 0.1.169 or matches its pinned source-build hash (extension/release.json).
+      # Fails unless every file is identical to release 0.1.170 or matches its pinned source-build hash (extension/release.json).
       - name: Build the Chrome extension
         run: npm run build:extension
       - name: Rebuild the Monero Market bundles and compare them with extension/prebuilt
