@@ -1,0 +1,42 @@
+/* Pop-up windows: neutral sheet. Follows the colour block generated from the wallet's own rules. */
+dialog{background:#151515;color:#f5f5f6;border:1px solid #262627;border-radius:22px;box-shadow:0 24px 70px rgba(0,0,0,.6)}
+dialog:has(.joint-transferable){background:#151515;border-color:#262627}
+dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(8px)}
+dialog .modal-head{align-items:center;gap:12px}
+dialog .modal-head h2{font-size:18px;font-weight:650;letter-spacing:-.25px;line-height:1.3}
+dialog .modal-head button,dialog:has(.joint-transferable) .modal-head button{flex:none;width:32px;height:32px;padding:0;border-radius:50%;display:grid;place-items:center;background:#232324;color:#a9a9ad;font-size:19px;line-height:1}
+dialog .modal-head button:hover{background:#2c2c2e;color:#fff;filter:none}
+dialog:has(.monero-send) .modal-head button{right:0;top:6px}
+dialog .primary,dialog .secondary{border-radius:14px;padding:14px 16px;font-size:14px;font-weight:650;letter-spacing:-.1px}
+dialog .secondary{background:#232324;color:#f2f2f3}
+dialog .secondary:hover{background:#2b2b2d;filter:none}
+dialog .text-btn{background:#232324;color:#f2f2f3;border-radius:999px;padding:8px 14px;font-size:12px;font-weight:600;margin-top:10px}
+dialog .text-btn:hover{background:#2b2b2d;filter:none}
+dialog .modal-foot>.text-btn{display:block;width:100%;border-radius:14px;padding:14px 16px;font-size:14px;font-weight:650}
+dialog .review-line .text-btn{background:none;border-radius:0;color:var(--orange);margin-top:0}
+dialog label+.address{margin-top:8px}
+dialog .joint-transferable .bridge-secondary .text-btn{background:none;border-radius:0;padding:10px 0;font-weight:400;margin:0}
+dialog .address{background:#1c1c1d;border:1px solid #262627;border-radius:14px;padding:13px 14px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;line-height:1.65;color:#e9e9eb}
+dialog label{font-size:12px;color:#a9a9ad;font-weight:500}
+dialog .subtle{font-size:11px;color:#8e8e93}
+dialog input,dialog textarea,dialog select{background:#1c1c1d;border-color:#2a2a2c;border-radius:12px}
+dialog input:focus,dialog textarea:focus,dialog select:focus{border-color:#4a4a4e}
+dialog .notice{background:#1c1c1d;border:1px solid #262627;color:#c4c4c8;border-radius:14px;padding:12px 14px}
+dialog .empty{border:1px solid #232324;background:#1a1a1b;border-radius:16px;padding:22px 18px;color:#8e8e93}
+dialog .empty strong{color:#f2f2f3;font-size:14px;font-weight:600;margin-bottom:2px}
+dialog .asset,dialog .hub-list .asset{background:#1c1c1d;border-color:#262627;border-radius:16px}
+dialog .hub-list .asset:hover{background:#222223;border-color:#303032;filter:none}
+dialog .review-line{margin:0;padding:12px 14px;background:#1c1c1d;border:1px solid #262627;border-top-width:0;color:#a9a9ad;align-items:baseline}
+dialog .review-line strong{color:#f5f5f6;font-weight:600}
+dialog .review-line:not(.review-line + .review-line){border-top-width:1px;border-radius:14px 14px 0 0;margin-top:14px}
+dialog .review-line:not(:has(+ .review-line)){border-radius:0 0 14px 14px;margin-bottom:14px}
+dialog .review-line:not(.review-line + .review-line):not(:has(+ .review-line)){border-radius:14px}
+dialog .pf-list p.review-line{margin:0}
+@media(max-width:499px){
+dialog,dialog#modal{width:100%;max-width:none;margin:auto 0 0;border-width:1px 0 0;border-radius:24px 24px 0 0;max-height:calc(100% - 20px);box-shadow:0 -18px 60px rgba(0,0,0,.55)}
+dialog[open]{animation:sheet-up .22s cubic-bezier(.2,.8,.2,1)}
+dialog[open]::backdrop{animation:sheet-dim .22s ease-out}
+}
+@keyframes sheet-up{from{transform:translateY(28px);opacity:0}}
+@keyframes sheet-dim{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){dialog[open],dialog[open]::backdrop{animation:none}}

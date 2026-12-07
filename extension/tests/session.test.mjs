@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createSessionController,SESSION_KEY} from '../src/session.js';
+import {createSessionController,SESSION_KEY} from '../background/src/session.js';
 function fixture(minutes=15){let now=1000000,id=0,alarm=null;const box={version:1,kdf:'test',iterations:1,salt:'s',iv:'i',ciphertext:'encrypted'},disk={'xmr20-vault':box,'xmr20-preferences':{autoLockMinutes:minutes}},ram={};
  const adapter=data=>({get:async keys=>Object.fromEntries((Array.isArray(keys)?keys:[keys]).map(k=>[k,data[k]])),set:async v=>Object.assign(data,structuredClone(v)),remove:async k=>{delete data[k];}});
  const options={local:adapter(disk),session:adapter(ram),alarms:{clear:async()=>{alarm=null;},create:async(_,a)=>{alarm=a.when;}},now:()=>now,uuid:()=>String(++id)};

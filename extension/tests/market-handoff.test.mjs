@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createSiteBroker} from '../src/site-broker.js';
+import {createSiteBroker} from '../background/src/site-broker.js';
 import {marketLaunch,createMarketFetch,MARKET_ORIGIN} from '../src/market-policy.js';
 import {createExtensionMarketHost} from '../src/market-wallet-host.js';
 

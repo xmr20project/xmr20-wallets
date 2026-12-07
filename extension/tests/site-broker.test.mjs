@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {createSiteBroker} from '../src/site-broker.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {createSiteBroker} from '../background/src/site-broker.js';
 function fixture({jointBridge=false}={}){
  const data={},windows=new Map();let now=Date.now(),number=0,session={id:'unlock-1',activeId:'account-a'},signs=0;
  const account={id:'account-a',name:'Account',sol:'11111111111111111111111111111111',solSecret:'SECRET',xmr:'public-monero',xmrSeed:'DISPOSABLE TEST ONLY'};

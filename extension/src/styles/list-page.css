@@ -1,0 +1,12 @@
+/* An NFT's List page (price, what the seller receives, sale length). */
+.cp-list .cp-small+.cp-label{margin-top:0}
+.cp-price{display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:18px;background:var(--home-row,#1c1c1d);border:1px solid var(--home-line,#262628)}
+.cp-price:focus-within{border-color:#3a3a3c}
+.cp-price input,.cp-price input:focus{flex:1;min-width:0;width:auto;height:40px;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;outline:none;font-size:24px;font-weight:650;color:#f5f5f6}
+.cp-price input::placeholder{color:#6e6e73}
+.cp-price span{flex:none;font-size:14px;font-weight:650;color:#a1a1a6}
+.cp-list .cp-hint:empty{display:none}
+.cp-days{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cp-day{height:40px;margin:0;padding:0;border-radius:12px;background:var(--home-row,#1c1c1d);border:1px solid var(--home-line,#262628);color:#a1a1a6;font-size:13px;font-weight:600}
+.cp-day.active{border-color:var(--orange,#f07a3a);color:#f5f5f6}
+.cp-day:disabled{opacity:.6;cursor:default}

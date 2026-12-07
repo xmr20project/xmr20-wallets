@@ -1,0 +1,55 @@
+/* Send is a page: back arrow, centred title, the coin, recipient, amount with unit and Max, USD and available, Cancel and Send. */
+dialog#modal:has(.send-page){height:100%;max-height:100%;margin:0;border:0;border-radius:0;background:#0b0b0c;box-shadow:none}
+dialog#modal:has(.send-page)>.modal-head{position:relative;justify-content:center;min-height:40px;margin-bottom:4px}
+dialog#modal:has(.send-page)>.modal-head h2{text-align:center;font-size:20px;font-weight:650}
+dialog#modal:has(.send-page)>.modal-head>#close{position:absolute;left:-6px;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;background:none;color:#c7c7cc}
+dialog#modal:has(.send-page)>.modal-head>#close:hover{background:#1c1c1d;color:#fff}
+dialog#modal:has(.send-page)>.modal-head>#close svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.send-page .send-coin{display:flex;justify-content:center;margin:8px 0 24px}
+.send-page .send-coin .coin-wrap.big .coin,.send-page .send-coin .coin-wrap.big .coin.pf-coin-row{width:64px;height:64px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 6px 20px rgba(0,0,0,.5)}
+.send-page select{margin:0 0 12px}
+.send-page .send-field{display:block;width:100%;height:56px;margin:0;padding:0 16px;border-radius:14px;background:#1c1c1d;border:1px solid #2a2a2c;box-shadow:none;font-size:15px;color:#f5f5f6}
+.send-page .send-field:focus{border-color:#3a3a3c;outline:none}
+.send-page .send-field::placeholder,.send-page .send-amount input::placeholder{color:#7c7c80}
+.send-page .send-amount{display:flex;align-items:center;gap:10px;margin-top:12px;height:56px;padding:0 9px 0 16px;border-radius:14px;background:#1c1c1d;border:1px solid #2a2a2c}
+.send-page .send-amount:focus-within{border-color:#3a3a3c}
+.send-page .send-amount input{flex:1;min-width:0;height:100%;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;outline:none;font-size:15px;font-weight:400;color:#f5f5f6}
+.send-page .send-unit{flex:none;font-size:15px;color:#c7c7cc}
+.send-page .send-amount .amount-max{flex:none;min-width:0;min-height:0;height:36px;padding:0 15px;border:0;border-radius:999px;background:#2a2a2c;color:#f5f5f6;font-size:13px;font-weight:650}
+.send-page .send-amount .amount-max:hover:not(:disabled){background:#333336}
+.send-page .send-under{display:flex;justify-content:space-between;gap:12px;margin-top:10px;font-size:13px;color:#8e8e93}
+.send-page #send-fee{margin-top:14px}
+.send-page #send-fee:empty{display:none}
+.send-page #pending-sends{display:block;margin:12px auto 0}
+dialog#modal:has(.send-page)>.modal-foot.has-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-top:12px}
+dialog#modal:has(.send-page)>.modal-foot>:not(button){grid-column:1/-1}
+dialog#modal:has(.send-page)>.modal-foot>.busy{order:-2}
+dialog#modal:has(.send-page)>.modal-foot>.error{order:-1}
+dialog#modal:has(.send-page)>.modal-foot>button{width:100%;height:52px;margin:0;border-radius:16px;font-size:15px;font-weight:650}
+dialog#modal:has(.tk-page){height:100%;max-height:100%;margin:0;border:0;border-radius:0;background:#0b0b0c;box-shadow:none}
+dialog#modal:has(.tk-page)>.modal-head{position:relative;justify-content:center;min-height:40px;margin-bottom:4px}
+dialog#modal:has(.tk-page)>.modal-head h2{text-align:center;font-size:20px;font-weight:650;padding:0 40px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+dialog#modal:has(.tk-page)>.modal-head>#close{position:absolute;left:-6px;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;background:none;color:#c7c7cc}
+dialog#modal:has(.tk-page)>.modal-head>#close:hover{background:#1c1c1d;color:#fff}
+dialog#modal:has(.tk-page)>.modal-head>#close svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tk-page .tk-hero{display:flex;flex-direction:column;align-items:center;gap:6px;padding:28px 0 28px}
+.tk-page .tk-total{max-width:100%;font-size:40px;font-weight:700;letter-spacing:-1px;line-height:1.1;color:#f5f5f6;text-align:center;overflow-wrap:anywhere}
+.tk-page .tk-total span{font-size:22px;font-weight:600;letter-spacing:0;color:#8e8e93}
+.tk-page .tk-usd{margin:0;font-size:15px;color:#8e8e93}
+.tk-page .pf-actions{gap:10px;margin:0 0 16px}
+.tk-page .pf-act{min-height:76px;gap:8px;padding:10px 6px;border:0;border-radius:16px;background:#1c1c1d;color:#f5f5f6;font-size:13px;font-weight:600}
+.tk-page .pf-act:hover{background:#242426}
+.tk-page .pf-act svg{width:22px;height:22px;color:var(--orange)}
+.tk-page .pf-actions.one .pf-act{min-height:52px;font-size:14px}
+.tk-page #progress:empty,.tk-page #error:empty{display:none}
+.tk-info{padding:0 16px;border-radius:16px;background:#1c1c1d}
+.tk-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;font-size:14px;border-top:1px solid #2a2a2c}
+.tk-row:first-child{border-top:0}
+.tk-row>span{color:#8e8e93}
+.tk-row>strong{display:flex;align-items:center;gap:10px;min-width:0;color:#f5f5f6;font-weight:550}
+.tk-row>a,.tk-page .tk-row>a.pf-link{display:inline;margin:0;padding:0;background:none;color:#f5f5f6;font-size:14px;font-weight:550;text-decoration:none}
+.tk-row>a:hover{color:var(--orange)}
+.tk-copy{flex:none;display:grid;place-items:center;width:30px;height:30px;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:#2a2a2c;color:#f5f5f6}
+.tk-copy:hover{background:#333336}
+.tk-copy svg{width:14px;height:14px;margin:0;fill:none;stroke:currentColor;stroke-width:1.8}
+dialog#modal:is(:has(.send-page),:has(.tk-page))>.modal-head>#close,dialog#modal:is(:has(.send-page),:has(.tk-page))>.modal-head>#close:focus{border:0;box-shadow:none}

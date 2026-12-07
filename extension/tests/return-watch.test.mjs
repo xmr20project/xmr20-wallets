@@ -7,7 +7,7 @@ globalThis.chrome={runtime:{id:'ext',getURL:p=>'chrome-extension://ext/'+p,onMes
  alarms:{create:async(n,o)=>{alarms.set(n,o);},clear:async n=>{alarms.delete(n);},onAlarm:{addListener:f=>listeners.alarm.push(f)}},
  action:{setBadgeText:async o=>{badges.push(o.text);},setBadgeBackgroundColor:async()=>{}},
  notifications:{create:(id,o)=>{notes.push({id,...o});},clear(){},onClicked:{addListener:f=>listeners.click.push(f)}},tabs:{create:async()=>{}}};
-const {handleReturnWatch,checkReturnWatches,returnIsReady}=await import('../src/return-watch.js');
+const {handleReturnWatch,checkReturnWatches,returnIsReady}=await import('../background/src/return-watch.js');
 const N='ab'.repeat(32),W={action:'watch',mint:'Cy5TzDyJ4mo6MBAbpwUcAgdfNiXYKrYUPrvhPGVU6XMR',nonce:N,receipt:'DwsyWzcJuy5Hx92aMZJeHJLjvurVir2kNVhnbfcoHAjM',amount:'15,269,488.357106',symbol:'XMR20'};
 const reply=report=>async(url,o)=>{assert.equal(url,'https://api.xmr20.org/api/joint-transferable/'+W.mint+'/snapshot');assert.equal(o.method,'POST');assert.equal(o.credentials,'omit');return {ok:true,json:async()=>report};};
 test('watch -> not ready -> ready notifies once with a badge; done removes and clears the alarm',async()=>{

@@ -92,7 +92,7 @@ window.addEventListener('pagehide',()=>{if(!closed){closed=true;host?.close();se
   const params=await client.call('parameters',{},30000);
   const manifestR=await fetch(chrome.runtime.getURL('vendor/parameters-manifest.json'));const manifest=await manifestR.json();
   const asset=ASSET;
-  const h=createMarketHost({client,journal,ids:{ownerKey:opened.ownerKey,nativeAddress:opened.nativeAddress,tokenAddress:opened.tokenAddress},manifest,marketUrl:API||MONERO_MARKET_ORIGIN,finality:opened.market.finalityDepth,asset,accountId:account.name,tokenList:TOKENS?bridgeTokenList(TOKENS):null,log:(...a)=>console.warn('[market]',...a),onChange:()=>{if(!busy)render();}});
+  const h=createMarketHost({client,journal,ids:{ownerKey:opened.ownerKey,nativeAddress:opened.nativeAddress,tokenAddress:opened.tokenAddress},manifest,marketUrl:API||MONERO_MARKET_ORIGIN,finality:opened.market.finalityDepth,asset,accountId:account.name,tokenList:TOKENS?bridgeTokenList(TOKENS):null,openTokens:async()=>(await client.call('marketOpenTokens',{},30000)).tokens,log:(...a)=>console.warn('[market]',...a),onChange:()=>{if(!busy)render();}});
   const check=setInterval(()=>{call('marketCheck').catch(e=>{clearInterval(check);shutdown(e.message);});},2000);
   // One Web Lock decides who runs the market host: this window while it is open, the background runner otherwise (it hands
   // over at its next step). The count published here tells the background to keep a runner going after this window closes.

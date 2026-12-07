@@ -38,7 +38,7 @@ const windowWaiting=async()=>(await navigator.locks.query()).pending?.some(l=>l.
   const journal=createPrivateJournal({store,journalKey:'xmr20-market-journal',saltKey:'xmr20-market-journal-salt',aad:'XMR20-market-journal-v1'});
   journal.unlockWithKey(opened.marketJournalKey);
   const manifest=await (await fetch(chrome.runtime.getURL('vendor/parameters-manifest.json'))).json();
-  host=createMarketHost({client,journal,ids:{ownerKey:opened.ownerKey,nativeAddress:opened.nativeAddress,tokenAddress:opened.tokenAddress},manifest,marketUrl:API||MONERO_MARKET_ORIGIN,finality:opened.market.finalityDepth,asset:ASSET,accountId:keys.accountName,tokenList:TOKENS?bridgeTokenList(TOKENS):null,log:(...a)=>console.warn('[market runner]',...a)});
+  host=createMarketHost({client,journal,ids:{ownerKey:opened.ownerKey,nativeAddress:opened.nativeAddress,tokenAddress:opened.tokenAddress},manifest,marketUrl:API||MONERO_MARKET_ORIGIN,finality:opened.market.finalityDepth,asset:ASSET,accountId:keys.accountName,tokenList:TOKENS?bridgeTokenList(TOKENS):null,openTokens:async()=>(await client.call('marketOpenTokens',{},30000)).tokens,log:(...a)=>console.warn('[market runner]',...a)});
   const watch=setInterval(()=>{call('check',bind).catch(e=>{clearInterval(watch);stop(e.message);});},5000);
   let reported=-1,reportedAt=0,ticks=0,lastError='';
   void status('waiting','the market window is open');

@@ -1,0 +1,9 @@
+{
+  "name": "xmr20-extension-deps-mordinals-rules",
+  "private": true,
+  "description": "npm packages of the extension bundle: mordinals-rules set",
+  "dependencies": {
+    "@noble/curves": "1.9.7",
+    "@noble/hashes": "1.8.0"
+  }
+}

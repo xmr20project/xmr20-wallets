@@ -1,0 +1,8 @@
+{
+  "name": "xmr20-market-build",
+  "private": true,
+  "description": "The Solana libraries of the bridge SDK, as bundled into the Monero Market window and runner",
+  "dependencies": {
+    "@solana/web3.js": "1.98.4"
+  }
+}
