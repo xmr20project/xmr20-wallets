@@ -60,6 +60,8 @@ jobs:
         run: npm run build:extension
       - name: Rebuild the Monero Market bundles and compare them with extension/prebuilt
         run: npm run build:market
+      - name: Chrome Web Store package of the built extension
+        run: npm run package:store
       # private-balance.js is kept prebuilt; this installs its own pinned dependencies and fails unless the rebuild is identical.
       - name: Rebuild the extension's private-balance.js from source
         run: npm run build:private-balance

@@ -1,6 +1,7 @@
 node_modules/
 engine/dist/
 extension/dist/
+extension/store/
 extension/private-balance/dist/
 web-wallet/dist/
 web-wallet/public/xmr20-private/

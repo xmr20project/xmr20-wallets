@@ -102,6 +102,16 @@ code, but not the same bytes:
 `vendor/holder.wasm` is kept prebuilt; [`../engine/holder-wasm/README.md`](../engine/holder-wasm/README.md) has its
 source and rebuild steps.
 
+## Chrome Web Store package
+
+```bash
+npm run package:store
+```
+
+Makes `extension/store/XMR20-Wallet-<version>-chrome-web-store.zip` from `extension/dist`: the same files, with a
+manifest for the store (no `key`, so the store assigns its own extension ID; the store name and description; no local
+development addresses). `--dist <folder>` packages another unpacked build, such as the release zip's folder.
+
 ### Rebuild private-balance.js (optional)
 
 ```bash
