@@ -44,7 +44,7 @@ export async function readWxmrBalance(owner,{fetcher=globalThis.fetch,signal,end
 }
 
 // Waits for a Solana signature to be confirmed (polling, no websocket), for at most about a minute.
-async function confirmed(signature,{tries=30,ms=2000}={}){
+export async function confirmed(signature,{tries=30,ms=2000}={}){
  for(let i=0;i<tries;i++){
   const s=(await solanaConnection().getSignatureStatuses([signature],{searchTransactionHistory:true}).catch(()=>null))?.value?.[0];
   if(s?.err)throw Error('Solana rejected the transaction. Your balance did not change.');
@@ -55,16 +55,16 @@ async function confirmed(signature,{tries=30,ms=2000}={}){
 }
 const explorer=signature=>`https://solscan.io/tx/${signature}`;
 
-// host: {show,on,run,esc,toast,account,$,same,record,persist,refresh,solRaw,wxmrRaw,usdOf,back}
+// host: {show,on,run,esc,toast,account,$,same,record,persist,refresh,solRaw,wxmrRaw,usdOf,back,toMonero}
 // solRaw()/wxmrRaw(): the balances the home screen shows (strings or null); usdOf(raw): a dollar text for wXMR or ''.
 export function openWxmr(host){
  const {show,on,esc}=host,a=host.account();if(!a?.sol)return;
  const raw=host.wxmrRaw(),usd=raw==null?'':host.usdOf(raw);
  show('Wrapped Monero',`<div class="pf-hero"><span class="coin-wrap big"><span class="coin xmr">M</span></span><div class="pf-total" title="${esc(raw==null?'':wxmrText(raw,12))} wXMR">${esc(raw==null?'—':wxmrText(raw,6))}<span> wXMR</span></div>${usd?`<p class="pf-usd">${esc(usd)}</p>`:''}</div>
-  <div class="pf-actions two"><button class="pf-act" id="wxmr-send">${host.icon('send')}<span>Send</span></button><button class="pf-act" id="wxmr-swap">${host.icon('repeat')}<span>Swap to SOL</span></button></div>
+  <div class="pf-actions three"><button class="pf-act" id="wxmr-send">${host.icon('send')}<span>Send</span></button><button class="pf-act" id="wxmr-swap">${host.icon('repeat')}<span>Swap to SOL</span></button><button class="pf-act" id="wxmr-xmr">${host.icon('swap')}<span>To Monero</span></button></div>
   <p class="subtle">wXMR is Monero wrapped on Solana by wxmr.io, worth one XMR each. It sits at this account's Solana address.</p>
   <details class="pf-more"><summary>Details</summary><label>Token mint</label><div class="address pf-addr small">${esc(WXMR_MINT)}</div></details>`);
- on('wxmr-send',()=>sendForm(host));on('wxmr-swap',()=>openSwap(host,'wxmr-sol'));
+ on('wxmr-send',()=>sendForm(host));on('wxmr-swap',()=>openSwap(host,'wxmr-sol'));on('wxmr-xmr',()=>host.toMonero({...host,back:()=>openWxmr(host)}));
 }
 
 function sendForm(host,draft={}){
@@ -117,7 +117,7 @@ function done(host,title,signature,ok){
 }
 
 // SOL ↔ wXMR. direction: 'sol-wxmr' or 'wxmr-sol'.
-export function openSwap(host,direction='sol-wxmr'){
+export function openSwap(host,direction='sol-wxmr',start=null){
  const {show,on,run,esc,$}=host,a=host.account();
  if(!a?.sol){host.toast('Add a Solana account to swap.');return;}
  if(!a.solSecret){show('Watch-only account','<p class="notice">Import the Solana key of this account to swap.</p>');return;}
@@ -145,6 +145,8 @@ export function openSwap(host,direction='sol-wxmr'){
  on('sw-amount-max',()=>{const m=max();if(m<=0n)return;maxExact=m;input.value=text(m);price();});
  on('sw-flip',()=>openSwap(host,toWxmr?'wxmr-sol':'sol-wxmr'));
  on('sw-cancel',()=>host.back?host.back():host.close?.());
+ // Opened from the Swap page with its amount (raw units of what is paid), priced at once; Swap still signs.
+ if(start&&/^\d{1,40}$/.test(String(start.raw))&&BigInt(start.raw)>0n){maxExact=BigInt(start.raw);input.value=text(maxExact);price();}
  on('sw-go',()=>void run(async e=>{
   need(quote,'Wait for the price.');let q=quote;
   if(Date.now()-q.at>QUOTE_MS){$('#progress').textContent='Refreshing the quote…';q={...await quoteSwap(BigInt(q.inAmount),direction),at:Date.now()};host.same(e);}

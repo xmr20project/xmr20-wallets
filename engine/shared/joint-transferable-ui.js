@@ -11,7 +11,7 @@ import {Connection} from '@solana/web3.js';
 import {discoveredAssets,jointTokenLabel,loadJointCatalog,rememberJointAsset,savedJointAssets,XMR20_MINT} from './joint-bridge-assets.js';
 import {walletBridgeAssets,hasBridgeRecovery,isBridgeHolding} from './joint-wallet-assets.js';
 import {jointAmount,jointUnits} from './joint-mainnet-ui.js';
-// Display only (26 Oct 2026): exact amount with thousands separators and no trailing zeros. Inputs keep jointUnits.
+// Display only: exact amount with thousands separators and no trailing zeros. Inputs keep jointUnits.
 const jointShow=n=>{const [whole,fraction]=jointUnits(n).split('.');const grouped=whole.replace(/\B(?=(\d{3})+(?!\d))/g,','),trimmed=fraction.replace(/0+$/,'');return trimmed?grouped+'.'+trimmed:grouped;};
 import {jointAccountProvider} from './joint-account.js';
 import {jointProgress} from './joint-progress.js';
@@ -345,7 +345,7 @@ export function createJointTransferableUI(d,{legacy,previous,adapters=services,p
   }
   if(s.returnFlow?.active||s.returnFlow?.state.phase==='complete'){
    const r=s.returnFlow.state,done=r.phase==='complete';
-   // 26 Oct 2026: visible step progress, the Monero record link once it exists, and an honest message (with the exact
+   // Visible step progress, the Monero record link once it exists, and an honest message (with the exact
    // retry) when the saved record never reached the Monero network instead of an endless confirmation wait.
    const proof=s.store?.load?.()?.proofs?.[r.nonce],txid=/^[a-f0-9]{64}$/.test(proof?.result?.txid||'')?proof.result.txid:null,unpublished=!txid&&r.phase==='waiting';
    const at={publishing:0,waiting:txid?1:0,preparing:2,approving:2,submitted:3,complete:4}[r.phase]??0;

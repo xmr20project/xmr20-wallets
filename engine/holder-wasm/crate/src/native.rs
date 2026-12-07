@@ -89,7 +89,9 @@ fn anchor_scalar(domain: &[u8], spend: &DS) -> DS {
 /// XMR20-related (spare anchors are never funded from them).
 pub fn carries_xmr20<P: PotentiallyPruned>(tx: &Transaction<P>) -> bool {
     let extra = &tx.prefix().extra;
-    matches!(transport::unframe(extra), Ok(Some(_))) || matches!(crate::nft_v2::extract(extra), Ok(Some(_)))
+    // OPEN TOKENS: a mint or an inscription carrier is as publicly marked as any other record's (asked at every height:
+    // this only keeps such outputs out of spare anchors).
+    matches!(transport::unframe(extra), Ok(Some(_))) || matches!(transport::unframe_open(extra), Ok(Some(_))) || matches!(crate::nft_v2::extract(extra), Ok(Some(_)))
 }
 pub fn carries_anchor_record<P: PotentiallyPruned>(tx: &Transaction<P>) -> bool {
     use xmr20_unshielded_core::market::{MAGIC_ANCHORED, MAGIC_SALE};
@@ -598,7 +600,7 @@ impl NativeWallet {
                 let mut placeholder = vec![0u8; q.wire_len];
                 placeholder[..4].copy_from_slice(xmr20_unshielded_core::public::MAGIC_TRANSFER);
                 let amount = owned.output.commitment().amount;
-                let signable = match SignableTransaction::new(RctType::ClsagBulletproofPlus, Zeroizing::new([1u8; 32]), vec![input.clone()], vec![(dummy_address(), DUMMY_AMOUNT)], Change::new(self.pair.clone(), None), transport::parts(&placeholder)?, q.fee_rate) {
+                let signable = match SignableTransaction::new(RctType::ClsagBulletproofPlus, Zeroizing::new([1u8; 32]), vec![input.clone()], vec![(dummy_address(), DUMMY_AMOUNT)], Change::new(self.pair.clone(), None), transport::parts_open(&placeholder)?, q.fee_rate) {
                     Ok(s) => s,
                     Err(monero_wallet::send::SendError::NotEnoughFunds { necessary_fee: Some(fee), .. }) => {
                         self.quotes.remove(id);
@@ -644,13 +646,13 @@ impl NativeWallet {
         ensure!(!self.spent.contains_key(&q.key_image), "The quoted XMR input was spent meanwhile");
         let mut ovk = Zeroizing::new([0u8; 32]);
         OsRng.fill_bytes(&mut *ovk);
-        let signable = SignableTransaction::new(RctType::ClsagBulletproofPlus, ovk, vec![input], vec![(dummy_address(), DUMMY_AMOUNT)], Change::new(self.pair.clone(), None), transport::parts(wire)?, q.fee_rate).map_err(|e| anyhow::anyhow!("Carrier construction failed: {e:?}"))?;
+        let signable = SignableTransaction::new(RctType::ClsagBulletproofPlus, ovk, vec![input], vec![(dummy_address(), DUMMY_AMOUNT)], Change::new(self.pair.clone(), None), transport::parts_open(wire)?, q.fee_rate).map_err(|e| anyhow::anyhow!("Carrier construction failed: {e:?}"))?;
         let fee = signable.necessary_fee();
         ensure!(fee == quoted_fee, "Carrier fee {fee} differs from the approved quote {quoted_fee}");
         let tx = signable.sign(&mut OsRng, &self.spend).map_err(|e| anyhow::anyhow!("Carrier signing failed: {e:?}"))?;
         let blob = tx.serialize();
         ensure!(tx.prefix().extra.len() <= transport::EXTRA_LIMIT, "tx_extra exceeds the relay limit");
-        ensure!(transport::unframe(&tx.prefix().extra)?.as_deref() == Some(wire), "Carrier does not carry the record");
+        ensure!(transport::unframe_open(&tx.prefix().extra)?.as_deref() == Some(wire), "Carrier does not carry the record");
         let images: Vec<[u8; 32]> = tx.prefix().inputs.iter().filter_map(|i| match i { Input::ToKey { key_image, .. } => Some(key_image.to_bytes()), _ => None }).collect();
         ensure!(images == vec![q.key_image], "Unexpected key image");
         let paid = match &tx { Transaction::V2 { proofs: Some(p), .. } => p.base.fee, _ => anyhow::bail!("RingCT required") };

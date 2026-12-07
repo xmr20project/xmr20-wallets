@@ -1,0 +1,10 @@
+/* No orange ring around a selected box anywhere in the wallet; a select's arrow sits inside its box. */
+/* Focus: a field shows a lighter grey border; a button, link or check box reached with the keyboard (and the bridge's token picker,
+   whose select is invisible) a faint grey ring. A click
+   shows nothing. These replace every orange focus outline above, in pop-ups too. */
+*:focus,*:focus-visible,*:focus-within{outline:none!important}
+button:focus-visible,a:focus-visible,summary:focus-visible,input[type=checkbox]:focus-visible,input[type=radio]:focus-visible,input[type=file]:focus-visible,.joint-transferable .bridge-token-chip:focus-within{outline:1px solid rgba(255,255,255,.22)!important;outline-offset:2px!important}
+:root input:focus,:root textarea:focus,:root select:focus{border-color:#55555a!important}
+/* Select: the browser's own arrow is replaced by one drawn inside the box, clear of its rounded edge. */
+:root select{-webkit-appearance:none;appearance:none;padding-right:40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%23a1a1a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 15px center;background-size:12px 8px;text-overflow:ellipsis}
+:root dialog select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%23a1a1a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 15px center;background-size:12px 8px}

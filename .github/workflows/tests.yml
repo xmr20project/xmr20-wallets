@@ -52,8 +52,16 @@ jobs:
           sudo apparmor_parser -r /etc/apparmor.d/xmr20-cli-chromium
       - name: CLI engine in its private browser (offline)
         run: npm run test:engine -w cli
+      # The extension bundles take npm packages from several separate sets (extension/README.md, "Why several package sets").
+      - name: Install the extension's build packages
+        run: npm run setup:extension
+      # Fails unless every file is identical to release 0.1.169 or matches its pinned source-build hash (extension/release.json).
       - name: Build the Chrome extension
         run: npm run build:extension
+      - name: Rebuild the Monero Market bundles and compare them with extension/prebuilt
+        run: npm run build:market
+      - name: Chrome Web Store package of the built extension
+        run: npm run package:store
       # private-balance.js is kept prebuilt; this installs its own pinned dependencies and fails unless the rebuild is identical.
       - name: Rebuild the extension's private-balance.js from source
         run: npm run build:private-balance

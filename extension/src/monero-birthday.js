@@ -3,7 +3,7 @@ import {untilClosed} from '../../engine/shared/request-lifetime.js';
 
 const GENESIS='418015bb9ae982a1975da7d79277c2705727a56894ba0fb246adaabb1f4632e3';
 // First block of the XMR20 bridge ledger (mined 28 September 2026). No XMR20 record exists before it, so it is the
-// default restore height for imported wallets instead of block 0 (26 Oct 2026, owner request).
+// default restore height for imported wallets instead of block 0.
 export const XMR20_MONERO_START=3772610;
 const HASH=/^[a-f0-9]{64}$/;
 const need=(ok)=>{if(!ok)throw Error('Monero node did not provide a current mainnet height.');};

@@ -1,4 +1,4 @@
-/* XMR20 Open / Private token screens (27 Oct 2026). Scoped to dialogs that contain .pf-screen; uses the wallet's tokens
+/* XMR20 Open / Private token screens. Scoped to dialogs that contain .pf-screen; uses the wallet's tokens
    (--orange, --panel, --muted). Dark only, like the rest of the wallet. */
 dialog:has(.pf-screen) .modal-body{padding-bottom:4px}
 .pf-hero{display:flex;flex-direction:column;align-items:center;gap:8px;padding:2px 0 4px}
@@ -90,7 +90,7 @@ dialog:has(.pf-screen) #progress:not(:empty){background:#1a1714;border:1px solid
 .pf-sync #pf-status{font-size:10.5px;color:#9d9387;line-height:1.45}
 .pf-bar{height:4px;border-radius:99px;background:#26211c;overflow:hidden}
 .pf-bar i{display:block;height:100%;background:linear-gradient(90deg,#d8601f,#ff9a5e);border-radius:99px;transition:width .4s ease}
-/* 28 Oct 2026: XMR20 on Monero is a row in the token list; token artwork carries a small chain badge; token screens share one layout */
+/* XMR20 on Monero is a row in the token list; token artwork carries a small chain badge; token screens share one layout */
 .coin-wrap{position:relative;flex:none;display:inline-grid}
 .coin-wrap .coin,.coin-wrap .coin.pf-coin-row{width:39px;height:39px;position:relative;overflow:hidden}
 .coin-wrap.big .coin,.coin-wrap.big .coin.pf-coin-row{width:56px;height:56px;font-size:22px;box-shadow:0 8px 22px rgba(255,129,61,.16)}
@@ -119,7 +119,7 @@ dialog:has(.pf-screen) #progress:not(:empty){background:#1a1714;border:1px solid
 .token-sheet #error:empty{display:none}
 .token-sheet .pf-inline{display:flex;gap:10px}
 .token-sheet .coin-wrap.big .coin-fallback{font-size:15px;font-weight:800;letter-spacing:.5px}
-/* 28 Oct 2026: Monero row shows the token scan; Send, Bridge and Receive screens list assets by chain */
+/* Monero row shows the token scan; Send, Bridge and Receive screens list assets by chain */
 .coin-syncing{display:inline-flex;align-items:center;gap:5px;color:var(--orange);font-weight:600}
 .coin-syncing .pf-spin{width:9px;height:9px;border-width:1.6px}
 .pf-bar.coin-sync{display:block;height:3px;margin-top:8px;max-width:150px}
@@ -132,7 +132,7 @@ dialog:has(.pf-screen) #progress:not(:empty){background:#1a1714;border:1px solid
 .hub-list .empty{margin:12px 0}
 .hub-note{font-size:10.5px;color:#9d9387;line-height:1.5;margin:8px 2px 0}
 dialog:has(.pf-screen) .pf-card .pf-copy{flex:none}
-/* 28 Oct 2026 (owner): a pending operation is one compact row (Phantom-style activity). */
+/* A pending operation is one compact row (Phantom-style activity). */
 .pf-activity{display:flex;flex-direction:column;gap:8px;margin:12px 0}
 .pf-activity-item{display:flex;align-items:center;gap:11px;padding:12px 13px;border:1px solid #24211e;border-radius:15px;background:var(--panel)}
 .pf-activity-icon{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#2b1b10;color:var(--orange)}
@@ -144,5 +144,5 @@ dialog:has(.pf-screen) .pf-card .pf-copy{flex:none}
 .pf-activity-amt{display:flex;flex-direction:column;gap:2px;text-align:right;white-space:nowrap}
 .pf-activity-amt strong{font-size:14px;font-weight:650;line-height:1.3}
 .pf-activity-amt small{font-size:11px;line-height:1.3;color:#8c8985}
-/* 29 Oct 2026: tokens arriving (pending, then confirming): the amount in green. */
+/* Tokens arriving (pending, then confirming): the amount in green. */
 .pf-activity-item.in .pf-activity-amt strong{color:#5bd38a}

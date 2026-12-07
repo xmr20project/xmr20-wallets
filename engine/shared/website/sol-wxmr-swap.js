@@ -1,4 +1,4 @@
-// SOL -> wXMR in the website wallet (10 Nov 2026), the way wxmr.io's "wXMR on Solana" swap does it: a Jupiter quote and swap
+// SOL -> wXMR in the website wallet, the way wxmr.io's "wXMR on Solana" swap does it: a Jupiter quote and swap
 // for SOL -> wXMR. wxmr.io adds its own 0.5% fee; this asks Jupiter directly for the same route, with no extra fee. The connected Phantom or Solflare signs and sends; wXMR then sits in
 // the wallet's wXMR row, whose Bridge turns it into native XMR through wxmr.io.
 // Before the wallet is asked to sign, the quote must be exactly what was asked for (SOL in, wXMR out, the amount, exact-in, the
@@ -15,7 +15,7 @@ export const SLIPPAGE_BPS = 50;
 // end), the network fee and a priority fee of at most 0.001 SOL.
 export const RESERVE_LAMPORTS = 5_000_000n;
 export const MIN_LAMPORTS = 1_000_000n;            // 0.001 SOL
-// The other way (11 Nov 2026), wXMR -> SOL: the same Jupiter route reversed. direction is 'sol-wxmr' or 'wxmr-sol'.
+// The other way, wXMR -> SOL: the same Jupiter route reversed. direction is 'sol-wxmr' or 'wxmr-sol'.
 export const MIN_WXMR_RAW = 10_000_000n;           // 0.00001 wXMR
 export const WXMR_SOL_FEE_LAMPORTS = 3_000_000n;   // SOL this wallet needs for the network fee and the temporary SOL account
 const PAIR = {'sol-wxmr': [WSOL, WXMR_MINT], 'wxmr-sol': [WXMR_MINT, WSOL]};

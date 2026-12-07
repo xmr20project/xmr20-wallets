@@ -1,9 +1,9 @@
 import {Buffer} from 'buffer';
-import {NATIVE_MARKET_CONFIGURATION} from '../../engine/shared/website/native-market-config.js';
-import {createOperatorCustodyAdapter,createOperatorRefundAdapter} from '../../engine/shared/bridge-sdk/core-monero-send/solana-custody-adapter.mjs';
-import {createSolanaReadConnection} from '../../engine/shared/native-market/wallet/solana-read-connection.mjs';
+import {NATIVE_MARKET_CONFIGURATION} from '../engine/website/native-market-config.js';
+import {createOperatorCustodyAdapter,createOperatorRefundAdapter} from '../engine/bridge-sdk/core-monero-send/solana-custody-adapter.mjs';
+import {createSolanaReadConnection} from '../engine/native-market/wallet/solana-read-connection.mjs';
 import {createMarketFetch} from './market-policy.js';
-import {importSol} from '../../engine/shared/core.js';
+import {importSol} from './core.js';
 
 // Only the bound packaged bridge-entry screen can call this capability.
 // The key stays in the background; fresh program, policy, fee and holder state

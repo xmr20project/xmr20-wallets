@@ -31,7 +31,8 @@ export function createMarketWorker({engine,scanner,rpc,fetch:f=globalThis.fetch.
   const c=await chainInputs();
   for(let attempt=0;;attempt++){
    try{
-    let r=engine.call({op,...args,feeRate:c.feeRate,distribution:c.distribution,exclude:[...new Set([...(args.exclude||[]),...c.poolSpent])]});let rounds=0;
+    // Coins that hold a Mordinal are never inputs (mordinal-coin-guard.js).
+    let r=engine.call({op,...args,feeRate:c.feeRate,distribution:c.distribution,exclude:[...new Set([...(args.exclude||[]),...c.poolSpent,...(await __xmr20MordinalCoins(engine,other,'market'))()])]});let rounds=0;
     while(!r.ready){if(++rounds>16)throw Error('Ring selection did not converge');
      const got=await other('/get_outs',{outputs:r.need.map(index=>({amount:0,index})),get_txid:false});
      if(got.status!=='OK'||got.outs.length!==r.need.length)throw Error('Daemon get_outs failed');
@@ -50,6 +51,7 @@ export function createMarketWorker({engine,scanner,rpc,fetch:f=globalThis.fetch.
    switch(action){
     case 'marketProfile':return call('marketProfile',d.finalityDepth?{finalityDepth:d.finalityDepth}:{});
     case 'marketStatus':return call('marketStatus');
+    case 'marketOpenTokens':return call('openTokens');
     case 'marketRecords':return call('marketRecords');
     case 'marketPrepare':return build('marketPrepare',{asset:d.asset,quantity:S(d.quantity),excludeNotes:d.excludeNotes||[],...(d.anchor?{anchor:d.anchor}:{}),...(d.anchorKeyImage?{anchorKeyImage:d.anchorKeyImage}:{}),excludeAnchors:d.excludeAnchors||[]});
     // Spare anchor (31 Oct 2026): a plain payment of 0 XMR to the wallet's anchor key, named later by a lot or a purchase.

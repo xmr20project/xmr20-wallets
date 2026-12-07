@@ -386,7 +386,11 @@ impl Move {
     }
     /// The exact text the signer signs (without the variant's line ending).
     pub fn text(&self, domain: &[u8; 32], net: Net) -> String {
-        let t = &self.ticker;
+        self.text_as(domain, net, None)
+    }
+    /// OPEN TOKENS: `label` is how the text names the token when the ledger names it otherwise than by the ticker field.
+    pub fn text_as(&self, domain: &[u8; 32], net: Net, label: Option<&str>) -> String {
+        let t = label.unwrap_or(&self.ticker);
         let sends: Vec<String> = self
             .to
             .iter()
@@ -412,7 +416,10 @@ impl Move {
         )
     }
     pub fn verify_sig(&self, domain: &[u8; 32], net: Net) -> Result<()> {
-        let mut text = self.text(domain, net);
+        self.verify_sig_as(domain, net, None)
+    }
+    pub fn verify_sig_as(&self, domain: &[u8; 32], net: Net, label: Option<&str>) -> Result<()> {
+        let mut text = self.text_as(domain, net, label);
         text.push_str(SUFFIX[self.variant as usize]);
         ensure!(verify_spend_signature(text.as_bytes(), &self.signer, &self.c, &self.r), "Invalid address move signature");
         for (rec, _) in &self.to {
@@ -432,15 +439,21 @@ impl Move {
     /// Relay helper: attach a pasted "SigV2…" signature, finding the line ending the copy added; then every check but the
     /// ledger's (signature, certificates).
     pub fn attach(&mut self, signature: &str, domain: &[u8; 32], net: Net) -> Result<()> {
+        self.attach_as(signature, domain, net, None)
+    }
+    pub fn attach_as(&mut self, signature: &str, domain: &[u8; 32], net: Net, label: Option<&str>) -> Result<()> {
         let (c, r) = parse_signature(signature)?;
         self.c = c;
         self.r = r;
-        self.variant = self.find_variant(domain, net).context("This signature is not for this move text from this address. Sign the exact text with the address shown after \"from\".")?;
-        self.verify_sig(domain, net)
+        self.variant = self.find_variant_as(domain, net, label).context("This signature is not for this move text from this address. Sign the exact text with the address shown after \"from\".")?;
+        self.verify_sig_as(domain, net, label)
     }
     /// Relay helper: the variant whose text the pasted signature verifies, if any.
     pub fn find_variant(&self, domain: &[u8; 32], net: Net) -> Option<u8> {
-        let text = self.text(domain, net);
+        self.find_variant_as(domain, net, None)
+    }
+    pub fn find_variant_as(&self, domain: &[u8; 32], net: Net, label: Option<&str>) -> Option<u8> {
+        let text = self.text_as(domain, net, label);
         (0..SUFFIX.len() as u8).find(|v| verify_spend_signature(format!("{}{}", text, SUFFIX[*v as usize]).as_bytes(), &self.signer, &self.c, &self.r))
     }
 }

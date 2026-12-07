@@ -49,7 +49,8 @@ async function readRetrying(f,url,init){for(let attempt=0;;attempt++){let r=null
 // from the chain. Blocks come PRUNED (no signatures or range
 // proofs, about 5.5x less; ids re-checked with the node's prunable hash). onProgress({phase:'pool-ready'}) once the pool is restored.
 export function createChainScanner(engine,{rpc,fetch:fetchOnce=globalThis.fetch,onProgress=()=>{},genesis,network='offline-fakechain',startHeight=0,lookahead=32,nativeStartHeight=0,saved=null,onCheckpoint=null,checkpointEvery=200,checkpointMs=15000,ledger=null,ledgerGap=200}){
- const f=(url,init)=>readRetrying(fetchOnce,url,init);
+ const load={n:0,seen:0,rate:34,slot:0,cut:0,up:0,quiet:0,group:240};// busy (429) answers seen, the request pace and the transaction group size of the block download
+ const f=(url,init)=>readRetrying(async(u,i)=>{const r=await fetchOnce(u,i);if(r&&r.status===429)load.n++;return r;},url,init);
  const json=async(method,params={})=>{const r=await f(rpc+'/json_rpc',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:'h',method,params})});if(!r.ok)throw Error('Daemon HTTP '+r.status);const v=await r.json();if(v.error)throw Error('Daemon: '+(v.error.message||JSON.stringify(v.error)));return v.result;};
  const other=async(path,body)=>{const r=await f(rpc+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error('Daemon HTTP '+r.status);return r.json();};
  const base=Math.max(0,Number(startHeight)||0),nativeFirst=Math.max(base,Number(nativeStartHeight)||0);
@@ -83,10 +84,11 @@ export function createChainScanner(engine,{rpc,fetch:fetchOnce=globalThis.fetch,
  async function bootstrapPool(tip){
   const L=await ledger.txs(poolNext);if(!Number.isInteger(L?.tip)||L.tip>tip||L.tip<poolNext)throw Error('The indexer list does not reach this node\'s chain');
   if(await headerHash(L.tip)!==L.tipHash)throw Error('The indexer list is for another chain tip');
+  const now=engine.call({op:'poolSnapshot'});if(now.rules&&L.rules!==now.rules)throw Error('The indexer list was not written with the token rules of this wallet');
   const fresh=(L.txs||[]).filter(x=>x.height>=poolNext&&x.height<=L.tip);
   if(new Set(fresh.map(x=>x.txid)).size!==fresh.length||fresh.some((x,i)=>i&&x.height<fresh[i-1].height))throw Error('The indexer list repeats a transaction or is out of order');
   const entries=fresh.length?engine.call({op:'recordEntries',txs:await fetchTxs(fresh)}).log:[];
-  const snap=poolNext>base?engine.call({op:'poolSnapshot'}):{log:[],payments:[]},before=snap.log,log=before.concat(entries);
+  const snap=poolNext>base?now:{log:[],payments:[]},before=snap.log,log=before.concat(entries);
   // Trade claims settle with their payments: fetched here from the node like the records (each id re-checked by the engine).
   const payments=(snap.payments||[]).concat(await paymentFacts(entries.filter(e=>e.payment).map(e=>e.payment)));
   // The newest daily anchor the list reaches that is in a block (one posted minutes ago may still wait in the pool; then the one
@@ -98,7 +100,7 @@ export function createChainScanner(engine,{rpc,fetch:fetchOnce=globalThis.fetch,
    if(v.height!==a.height)throw Error('Checkpoint anchor is for another block');const upTo=log.filter(e=>e.height<=v.height);
    if(upTo.length!==v.records||await listHash(upTo)!==v.listHash||await headerHash(v.height)!==v.blockHash)throw Error('The indexer list differs from the signed checkpoint at block '+v.height);
    anchored=v.height;break;}
-  engine.call({op:'poolRestore',tip:L.tip,log,payments});poolNext=L.tip+1;remember(L.tip,L.tipHash);
+  engine.call({op:'poolRestore',tip:L.tip,log,payments,...(now.rules?{rules:now.rules}:{})});poolNext=L.tip+1;remember(L.tip,L.tipHash);
   ledgerState={source:'indexer',upTo:L.tip,anchored,checkedFrom:nativeNext,checkedTo:nativeNext-1,records:log.length};
   onProgress({phase:'pool-ready',height:L.tip,records:log.length,anchored});}
  async function startNative(){if(nativeFirst>0)engine.call({op:'nativeStart',height:nativeFirst,rctOutputs:await rctThrough(nativeFirst-1)});nativeNext=nativeFirst;}
@@ -107,7 +109,7 @@ export function createChainScanner(engine,{rpc,fetch:fetchOnce=globalThis.fetch,
   engine.call({op:'reset'});known.clear();poolNext=base;nativeNext=nativeFirst;
   const pool=progress?.pool,nat=progress?.native;
   if(pool&&Array.isArray(pool.log)){const h=await agreed(pool.hashes,tip).catch(()=>null);
-   if(h!==null&&h>=base-1&&h<=pool.tip){try{engine.call({op:'poolRestore',tip:h,log:pool.log.filter(e=>e.height<=h),payments:pool.payments||[]});poolNext=h+1;for(const [k,v] of pool.hashes)if(k<=h)remember(k,v);}catch{engine.call({op:'reset'});poolNext=base;}}}
+   if(h!==null&&h>=base-1&&h<=pool.tip){try{engine.call({op:'poolRestore',tip:h,log:pool.log.filter(e=>e.height<=h),payments:pool.payments||[],...(pool.rules?{rules:pool.rules}:{})});poolNext=h+1;for(const [k,v] of pool.hashes)if(k<=h)remember(k,v);}catch{engine.call({op:'reset'});poolNext=base;}}}
   let nativeResumed=false;
   if(nat?.state&&nat.from<=nativeFirst){const top=nat.state.blocks-1,h=await agreed(nat.hashes,tip).catch(()=>null);
    if(h!==null&&h>=nativeFirst-1&&h<=top){try{engine.call({op:'nativeRestore',state:nat.state,...(h<top?{rollbackTo:h,rctOutputs:await rctThrough(h)}:{})});nativeNext=h+1;nativeResumed=true;for(const [k,v] of nat.hashes)if(k<=h)remember(k,v);}catch{nativeResumed=false;}}}
@@ -119,7 +121,7 @@ export function createChainScanner(engine,{rpc,fetch:fetchOnce=globalThis.fetch,
  function progressNow(){
   const p=poolNext-1,n=nativeNext-1,hashes=top=>[...known].filter(([h])=>h<=top&&h>top-64).sort((a,b)=>a[0]-b[0]);
   const snap=p>=base&&known.has(p)?engine.call({op:'poolSnapshot'}):null;
-  return {pool:snap?{tip:p,log:snap.log,payments:snap.payments||[],hashes:hashes(p)}:null,native:n>=nativeFirst&&known.has(n)?{from:nativeFirst,state:engine.call({op:'nativeSnapshot'}),hashes:hashes(n)}:null};
+  return {pool:snap?{tip:p,log:snap.log,payments:snap.payments||[],...(snap.rules?{rules:snap.rules}:{}),hashes:hashes(p)}:null,native:n>=nativeFirst&&known.has(n)?{from:nativeFirst,state:engine.call({op:'nativeSnapshot'}),hashes:hashes(n)}:null};
  }
  async function checkpoint(){const progress=progressNow();resumeFrom=progress;lastSave={at:Date.now(),height:Math.min(poolNext,nativeNext)-1};savedOnce=true;if(onCheckpoint)try{await onCheckpoint(progress);}catch{}}
  async function reset(){engine.call({op:'reset'});known.clear();poolNext=base;nativeNext=nativeFirst;ready=false;resumeFrom=null;applied=0;received=0;}
@@ -135,10 +137,25 @@ export function createChainScanner(engine,{rpc,fetch:fetchOnce=globalThis.fetch,
    if(known.has(top)&&(top>tip||await headerHash(top)!==known.get(top))){const now=progressNow();now.pool&&(now.pool.hashes=[...known].filter(([h])=>h<=now.pool.tip));now.native&&(now.native.hashes=[...known].filter(([h])=>h<=now.native.state.blocks-1));await resume(now,tip);}}
   // 27 Oct 2026 (mainnet pilot): fetch up to LOOKAHEAD blocks ahead in parallel (two RPC calls per block were sequential:
   // ~7 minutes for 1,400 mainnet blocks through the tunnel). Blocks are still applied strictly in height order with the same checks.
-  const LOOKAHEAD=Math.max(1,Math.min(64,Number(lookahead)||32)),ahead=new Map();
-  const fetchBlock=async h=>{const blk=await json('get_block',{height:h});const ids=blk.tx_hashes||[];let list=[];
-   if(ids.length){const byHash=new Map((await getTxs(ids)).map(tx=>[tx.tx_hash,tx]));list=ids.map(id=>{const tx=byHash.get(id);if(!tx||!(tx.pruned_as_hex||tx.as_hex))throw Error('Transaction missing from daemon reply');return {txid:id,...txInput(tx)};});}
-   return {b:blk,txs:list};};
+  const STREAMS=Math.max(1,Math.min(64,Number(lookahead)||32)),LOOKAHEAD=(STREAMS>1?Math.max(STREAMS,48):1),ahead=new Map();
+  // The transactions of several blocks are asked for in one request; the engine is given the same blocks and transactions.
+  const fetchBlock=(()=>{const remote=/^https:/i.test(String(rpc));
+   // One request every 1000/rate ms to an https node. Busy answers slow the pace by a quarter (at most once a second, never
+   // below 17 a second); each quiet second brings back one request a second.
+   const pace=()=>{if(!remote)return null;const now=Date.now();if(load.n!==load.seen){load.seen=load.n;load.quiet=now;if(now-load.cut>=1000){load.rate=Math.max(17,load.rate*0.75);load.cut=now;}}else if(load.rate<34&&now-load.quiet>=1000&&now-load.up>=1000){load.rate=Math.min(34,load.rate+1);load.up=now;}load.slot=Math.max(load.slot,now)+1000/load.rate;const wait=load.slot-1000/load.rate-now;return wait>1?new Promise(done=>setTimeout(done,wait)):null;};
+   // A block that cannot be read ends this sync at that block: the blocks above it are not asked for any more.
+   let stop=null;const queue=[];let queued=0,busy=0,timer=null,coming=0;
+   const halt=(h,error)=>{if(stop&&h>=stop.h)return;stop={h,error};for(let i=queue.length-1;i>=0;i--)if(queue[i].h>h){const q=queue.splice(i,1)[0];queued-=q.ids.length;q.reject(error);}};
+   // At most 8 get_block requests at a time, in height order.
+   let active=0;const waiters=[];const gate=async(h,run)=>{if(active>=Math.min(STREAMS,8))await new Promise(go=>waiters.push(go));else active++;try{if(stop&&h>stop.h)throw stop.error;await pace();if(stop&&h>stop.h)throw stop.error;return await run();}finally{const go=waiters.shift();if(go)go();else active--;}};
+   // One group of ids. A node that refuses a large group, or does not answer it in full, is asked in groups of 100 from then on;
+   // a block larger than the gateway takes in one request goes through getTxs, which splits it.
+   const groupTxs=async ids=>{if(ids.length>100&&ids.length<=256&&load.group>100){let reply=null;try{reply=await other("/get_transactions",{txs_hashes:ids,decode_as_json:false,prune:true});}catch(error){if(!/^Daemon HTTP 4(?!29)\d\d$/.test(String(error&&error.message)))throw error;}const txs=reply&&reply.status==="OK"&&Array.isArray(reply.txs)?reply.txs:null;if(txs&&txs.length===ids.length&&!txs.some(tx=>!tx.pruned_as_hex||tx.pruned_as_hex.startsWith("01")))return txs;if(!txs||txs.length!==ids.length)load.group=100;await pace();}return getTxs(ids);};
+   // Blocks wait here for their transactions: whole blocks are grouped up to `group` ids and sent when a group is full, its
+   // first block has waited 120 ms, or no other block is on its way; at most 5 requests at a time.
+   const pump=()=>{if(timer){clearTimeout(timer);timer=null;}while(busy<5&&queue.length&&(queued>=load.group||coming===0||Date.now()-queue[0].at>=120)){const part=[];let count=0;while(queue.length&&(!count||count+queue[0].ids.length<=load.group)){const q=queue.shift();part.push(q);count+=q.ids.length;}queued-=count;busy++;(async()=>{await pace();return new Map((await groupTxs(part.flatMap(q=>q.ids))).map(tx=>[tx.tx_hash,tx]));})().then(by=>{for(const q of part)q.resolve(by);},error=>{for(const q of part)q.reject(error);}).finally(()=>{busy--;pump();});}if(queue.length&&busy<5)timer=setTimeout(pump,Math.max(1,120-(Date.now()-queue[0].at)));};
+   const txsOf=(h,ids)=>new Promise((resolve,reject)=>{if(stop&&h>stop.h)return reject(stop.error);queue.push({h,ids,resolve,reject,at:Date.now()});queued+=ids.length;pump();});
+   return async h=>{try{let blk;coming++;try{blk=await gate(h,()=>json("get_block",{height:h}));}finally{coming--;if(queue.length)pump();}const ids=blk.tx_hashes||[];let list=[];if(ids.length){const byHash=await txsOf(h,ids);list=ids.map(id=>{const tx=byHash.get(id);if(!tx||!(tx.pruned_as_hex||tx.as_hex))throw Error("Transaction missing from daemon reply");return{txid:id,...txInput(tx)};});}return{b:blk,txs:list};}catch(error){halt(h,error);throw error;}};})();
   const from=Math.min(poolNext,nativeNext);let moved=0;
   for(let height=from;height<=tip;height++){
    for(let h=height;h<=Math.min(tip,height+LOOKAHEAD-1);h++)if(!ahead.has(h)){const p=fetchBlock(h);p.catch(()=>{});ahead.set(h,p);}

@@ -8,8 +8,11 @@
   "engines": {"node": ">=22.12"},
   "scripts": {
     "build:engine": "node engine/build.mjs",
+    "setup:extension": "node extension/tools/setup.mjs",
     "build:extension": "node extension/build.mjs",
+    "package:store": "node extension/tools/store-package.mjs",
     "build:private-balance": "npm ci --prefix extension/private-balance && node extension/private-balance/build.mjs",
+    "build:market": "node extension/market-build/build.mjs",
     "build:web": "npm run build -w web-wallet",
     "dev:web": "npm run dev -w web-wallet",
     "setup:cli": "npm run setup -w cli",

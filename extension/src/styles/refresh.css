@@ -1,0 +1,4 @@
+/* The refresh button turns once when pressed; nothing turns while a sync runs. */
+#refresh.syncing svg{animation:none}
+#refresh.turn-once svg{animation:wallet-refresh-once .7s ease-out 1 both;animation-delay:var(--turn-from,0ms)}
+@keyframes wallet-refresh-once{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}

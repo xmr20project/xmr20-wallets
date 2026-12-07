@@ -66,6 +66,30 @@ background runner); the live page offers the site's own wallet.
 
 The settlement is experimental and has not had an independent security review. Trade small amounts.
 
+## What's new in Chrome extension 0.1.169 (7 December 2026)
+
+Since 0.1.145:
+
+- **Swap, built in.** Home has Send, Swap, Receive and Buy. Swap covers SOL ⇄ wXMR, SOL → XMR and wXMR → XMR (through
+  Jupiter and wxmr.io; the XMR arrives at your own Monero address in about 20 minutes), and moving a token between Solana
+  and Monero. Every fee is shown on a review sheet before you sign.
+- **Buy XMR.** Pick an amount and a coin to pay with; the wallet copies your Monero address and opens a comparison of
+  no-KYC exchanges. XMR20 adds no fee.
+- **Collectibles.** Mordinals and other XMR721 NFTs appear in the Collectibles tab by themselves. Each one has its own
+  page with the picture, details, and Send, List or View.
+- **Receive as cards.** One card per address with a copy button: **Monero** (tagged Payments, a fresh subaddress for
+  each payment), **Mordinals & XMR20** (your main address) and **Solana**.
+- **Mordinal coins are set aside everywhere.** Token transfers, bridge returns, Monero Market trades and fees never spend
+  a coin that holds a Mordinal; the token worker and the Monero worker both refuse such a transaction.
+- **Open tokens.** XMR20 tokens deployed by an XMR721 inscription and minted by anyone, from Monero block 3,812,510.
+- **Background sync.** The wallet keeps its Monero scan going while the popup is closed, so it opens up to date.
+- **Token pages and a new home screen.** Each token has a page with its balance, USD value, Send and Bridge. On home,
+  Monero comes first and the rest is ordered by value.
+- **Site connections** to xmr20.org are kept per browser tab.
+- **Source.** This repository now builds 0.1.169 from source (`npm run setup:extension`, then `npm run build:extension`);
+  see [extension/README.md](extension/README.md#reproducing-the-release) for the five files that are the same code but
+  not the same bytes as the release.
+
 ## What's new in Chrome extension 0.1.145 (16 November 2026)
 
 - **Mordinals on xmr20.org with XMR20 Wallet.** Sign in on xmr20.org with XMR20 Wallet (top right), open the
@@ -188,7 +212,7 @@ The settlement is experimental and has not had an independent security review. T
 The [Releases page](https://github.com/xmr20project/xmr20-wallets/releases) has files you can use without building
 anything:
 
-- **`XMR20-Wallet-0.1.145.zip`**: the Chrome extension as tested. Unzip it and load it in
+- **`XMR20-Wallet-0.1.169.zip`**: the Chrome extension as released. Unzip it and load it in
   `chrome://extensions` ([step-by-step guide](INSTALL.md)).
 - **`xmr20-cli-0.5.1.zip`** (in the [3 November release](https://github.com/xmr20project/xmr20-wallets/releases/tag/wallets-2026-11-03)): the terminal wallet with its engine already built. You need Node.js 22, then
   `npm install`, `npm run setup` and `./xmr20` ([steps](cli/README.md#ready-made-download)).
@@ -228,6 +252,7 @@ To run your own copy on your computer (for developers), see [`web-wallet/README.
 To build it from this repository instead:
 
 ```bash
+npm run setup:extension
 npm run build:extension
 ```
 
@@ -267,8 +292,8 @@ instead of `./xmr20`. All commands are explained in [`cli/README.md`](cli/README
 ```
 
 - `npm run build:engine` puts the engine's browser files in `engine/dist/`. The extension, the website wallet and the CLI
-  each copy them from there. The build checks that these files are byte-for-byte the same as in the installed wallet
-  0.1.144 (one known exception: a 2-character esbuild flag in the token worker, explained in `engine/build.mjs`).
+  each copy them from there. The build checks that these files are byte-for-byte the same as in wallet 0.1.169 (one
+  known exception: the token worker is the same code with other short local names, explained in `engine/build.mjs`).
 - The XMR20 token engine runs in the browser: the extension popup, the xmr20.org page, or the CLI's private headless
   Chromium. Your keys never leave your computer. Scanning, proving and signing happen locally.
 

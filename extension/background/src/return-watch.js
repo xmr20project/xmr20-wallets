@@ -1,8 +1,7 @@
-// 27 Oct 2026: tell the owner when a saved return to Solana is ready to finish. A return's Solana step runs only in an open,
-// unlocked wallet (one explicit click per session), and Chrome closes the popup whenever focus moves, so returns sat
-// finished-on-Monero for hours. This background watcher reads only the bridge's PUBLIC history for the exact saved return
+// Tells the user when a saved return to Solana is ready to finish. A return's Solana step runs only in an open,
+// unlocked wallet (one explicit click per session), and Chrome closes the popup whenever focus moves. This watcher reads only the bridge's PUBLIC history for the exact saved return
 // (mint, nonce, receipt address), then shows a badge and a notification. It never reads keys, signs or submits anything.
-// Self-contained (no imports): appended to the installed background bundle and imported by src/background.js.
+// Self-contained (no imports); imported by background.js.
 const RETURN_WATCH_KEY='xmr20-return-watch',RETURN_WATCH_ALARM='xmr20-return-watch',RETURN_WATCH_MAX_AGE=3*86400000;
 const RETURN_WATCH_BASE58=/^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 async function returnWatches(){try{const value=(await chrome.storage.local.get(RETURN_WATCH_KEY))[RETURN_WATCH_KEY];return value&&typeof value==='object'?value:{};}catch{return {};}}

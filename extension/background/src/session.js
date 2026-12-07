@@ -1,4 +1,4 @@
-import {normalizePreferences} from '../../engine/shared/preferences.js';
+import {normalizePreferences} from './preferences.js';
 export const SESSION_KEY='xmr20-unlocked-session';
 const sameBox=(a,b)=>!!a&&!!b&&['version','kdf','iterations','salt','iv','ciphertext'].every(k=>a[k]===b[k]);
 // The adapter is chrome.storage.session (RAM only), never local/sync storage.
@@ -27,7 +27,7 @@ export function createSessionController({local,session,alarms,now=Date.now,uuid=
   else if(m.action==='remember'){
    if(typeof m.activeId==='string')s.activeId=m.activeId;
    const b=m.snapshot;
-   if(b&&typeof b.address==='string'&&b.address.length===95&&b.network==='mainnet'&&b.synced===true&&/^\d{1,22}$/.test(b.balanceRaw)&&/^\d{1,22}$/.test(b.unlockedRaw)&&Number.isSafeInteger(b.updatedAt)&&b.updatedAt<=now()+1000){s.snapshots[b.address]={address:b.address,balanceRaw:b.balanceRaw,unlockedRaw:b.unlockedRaw,updatedAt:b.updatedAt,network:'mainnet',synced:true};}
+   if(b&&typeof b.address==='string'&&b.address.length===95&&b.network==='mainnet'&&b.synced===true&&/^\d{1,22}$/.test(b.balanceRaw)&&/^\d{1,22}$/.test(b.unlockedRaw)&&Number.isSafeInteger(b.updatedAt)&&b.updatedAt<=now()+1000){s.snapshots[b.address]={address:b.address,balanceRaw:b.balanceRaw,unlockedRaw:b.unlockedRaw,updatedAt:b.updatedAt,network:'mainnet',synced:true,...(typeof b.otherRaw==='string'&&/^\d{1,22}$/.test(b.otherRaw)?{otherRaw:b.otherRaw}:{}),...(b.receive&&typeof b.receive.address==='string'&&/^8[1-9A-HJ-NP-Za-km-z]{94}$/.test(b.receive.address)&&Number.isInteger(b.receive.index)&&b.receive.index>0&&b.receive.index<200?{receive:{address:b.receive.address,index:b.receive.index}}:{})};}
   }else if(m.action==='forget'){delete s.snapshots[m.address];}else if(m.action!=='check')throw Error('Unsupported session request.');
   await session.set({[SESSION_KEY]:s});await read();return {id:s.id,lastActive:s.lastActive};
  }
