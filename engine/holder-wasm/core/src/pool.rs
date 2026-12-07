@@ -20,7 +20,7 @@ use serde::Serialize;
 use serde_json::{json, Value as J};
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::{address, keys::owner_vk, ledger::Ledger, market, private2, public, shield, trade, transport, PublicOutput};
+use crate::{address, keys::owner_vk, ledger::Ledger, market, open, private2, public, shield, trade, transport, PublicOutput};
 
 pub struct Vks {
     pub spend: PreparedVerifyingKey<Bls12_377>,
@@ -123,6 +123,19 @@ pub struct PendingClaim {
     pub txid: String,
     pub height: u64,
 }
+/// OPEN TOKENS: one token anyone deployed (open.rs). Amounts are units.
+#[derive(Clone, Debug)]
+pub struct OpenToken {
+    pub id: [u8; 32],
+    /// Its place among the open tokens, in the order they were deployed (from 1).
+    pub number: u64,
+    pub text: open::Text,
+    pub creator: address::Address,
+    pub left: u64,
+    pub mints: u64,
+    pub height: u64,
+    pub txid: String,
+}
 #[derive(Clone)]
 pub struct Pool {
     pub ledger: Ledger,
@@ -151,6 +164,12 @@ pub struct Pool {
     pub lots: BTreeMap<[u8; 32], Lot>,
     pub used_payments: BTreeSet<[u8; 32]>,
     pub pending_claims: Vec<PendingClaim>,
+    /// OPEN TOKENS: first height at which open deploys and XO1 apply (`open::activation`); None = never (both ignored like an
+    /// unknown magic).
+    pub open: Option<open::Activation>,
+    /// Open tokens by asset id (hex), and the asset of each token id.
+    pub open_tokens: BTreeMap<String, OpenToken>,
+    pub open_ids: BTreeMap<[u8; 32], String>,
 }
 fn hx(b: &[u8]) -> String {
     hex::encode(b)
@@ -179,6 +198,9 @@ impl Pool {
             lots: BTreeMap::new(),
             used_payments: BTreeSet::new(),
             pending_claims: vec![],
+            open: None,
+            open_tokens: BTreeMap::new(),
+            open_ids: BTreeMap::new(),
         }
     }
     pub fn domain(&self) -> [u8; 32] {
@@ -272,7 +294,7 @@ impl Pool {
         let signer = m.signer.owner();
         ensure!(owner.to_bytes() == signer, "Inputs do not belong to the signing address");
         ensure!(total_in == m.total_out()?, "Address move does not conserve value");
-        m.verify_sig(domain, net)?;
+        m.verify_sig_as(domain, net, self.open_label(&asset, &m.ticker)?.as_deref())?;
         self.spend_inputs(&m.inputs);
         let rid = public::record_id(b);
         let mut outs: Vec<PublicOutput> = m.to.iter().map(|(r, n)| PublicOutput { owner: r.owner(), amount: *n }).collect();
@@ -350,19 +372,75 @@ impl Pool {
                 let until = q["until"].as_u64().context("Missing until")?;
                 ensure!(until >= height, "Expiry below the next block");
                 let m = self.prepare_address_move(signer, asset, s("ticker")?, to, fee, q["feeInXmr"].as_bool().unwrap_or(false), u32::try_from(until)?)?;
-                Ok(json!({"body":hx(&m.body()),"text":m.text(&self.domain(), net),"code":hx(&m.code(&self.domain())),"inputs":m.inputs.len(),"change":m.change.to_string(),"until":m.until}))
+                let label = self.open_label(&hx(&m.asset.to_bytes()), &m.ticker)?;
+                Ok(json!({"body":hx(&m.body()),"text":m.text_as(&self.domain(), net, label.as_deref()),"code":hx(&m.code(&self.domain())),"inputs":m.inputs.len(),"change":m.change.to_string(),"until":m.until}))
             }
             "addressMoveFinalize" => {
                 let mut m = address::Move::decode_body(&hex::decode(s("body")?)?)?;
-                m.attach(s("signature")?, &self.domain(), net)?;
+                let label = self.open_label(&hx(&m.asset.to_bytes()), &m.ticker)?;
+                m.attach_as(s("signature")?, &self.domain(), net, label.as_deref())?;
                 let wire = m.encode();
                 let mut probe = self.clone();
                 let r = probe.apply_carrier(Some(&wire), &hx(&[0u8; 32]), height, &[], vks);
                 ensure!(r["record"] == "accepted", "{}", r["error"].as_str().unwrap_or("The ledger would not accept this move"));
-                Ok(json!({"wire":hx(&wire),"bytes":wire.len(),"variant":m.variant,"signer":m.signer.encode(net),"text":m.text(&self.domain(), net),"result":r}))
+                Ok(json!({"wire":hx(&wire),"bytes":wire.len(),"variant":m.variant,"signer":m.signer.encode(net),"text":m.text_as(&self.domain(), net, label.as_deref()),"result":r}))
             }
             other => anyhow::bail!("Unknown address op {other}"),
         }
+    }
+    // ---- OPEN TOKENS (open.rs)
+    /// How a signed text names `asset`: None for a token that is not open (the text names the record's ticker field as
+    /// it always did). For an open token the field has to be the one the token's deploy gives.
+    pub fn open_label(&self, asset: &str, ticker: &str) -> Result<Option<String>> {
+        let Some(t) = self.open_tokens.get(asset) else { return Ok(None) };
+        ensure!(ticker == open::ticker_field(&t.text.tick), "The ticker field of an open token is {}", open::ticker_field(&t.text.tick));
+        Ok(Some(open::label(&t.text.tick, &t.id)))
+    }
+    /// Whether these record bytes are a record of open tokens at `height`: an XO1, or an MD1 record that is an open deploy by
+    /// its bytes and its signature. Below the opening block nothing is. Record lists and checkpoints ask this, so that they
+    /// count what the ledger does not answer `ignored` to and nothing of the other ledger's traffic.
+    pub fn open_record(&self, b: &[u8], height: u64) -> bool {
+        open::record_at(self.open, b, height)
+    }
+    /// The caller has checked the record's shape and signature (apply_carrier).
+    fn open_deploy(&mut self, b: &[u8], txid: &str, height: u64, a: &open::Activation) -> Result<J> {
+        let d = open::Deploy::decode(b)?;
+        d.verify_sig(&a.inscriptions, a.net)?;
+        let id = d.id(&a.inscriptions)?;
+        ensure!(!self.open_ids.contains_key(&id), "This token is deployed already");
+        // A signed text shows the first 8 bytes of the id, so no two tokens share them: the later deploy is refused.
+        ensure!(self.open_ids.range(open::shown_range(&id)).next().is_none(), "Another token's id starts with the same 16 characters");
+        let asset = hx(&open::asset_for_open(&id)?.to_bytes());
+        ensure!(!self.minted.contains_key(&asset) && !self.open_tokens.contains_key(&asset), "The asset of this token is in use");
+        let pre = d.text.pre_units();
+        let ids = self.create_outputs(&id, &asset, &[&PublicOutput { owner: d.creator.owner(), amount: pre }], txid, height);
+        *self.minted.entry(asset.clone()).or_default() += u128::from(pre);
+        self.open_ids.insert(id, asset.clone());
+        self.open_tokens.insert(asset.clone(), OpenToken { id, number: self.open_ids.len() as u64, left: d.text.max_units() - pre, text: d.text.clone(), creator: d.creator, mints: 0, height, txid: txid.to_string() });
+        Ok(json!({"token":hx(&id),"asset":asset,"tick":d.text.tick,"max":d.text.max_units().to_string(),"pre":pre.to_string(),"creator":d.creator.encode(a.net),"outputs":ids}))
+    }
+    fn open_mint(&mut self, b: &[u8], txid: &str, height: u64) -> Result<J> {
+        let m = open::Mint::decode(b)?;
+        let asset = hx(&m.asset.to_bytes());
+        let t = self.open_tokens.get(&asset).context("Not an open token")?;
+        ensure!(t.left > 0, "This token is minted out");
+        ensure!(m.amount <= t.text.lim_units(), "More than one mint can take");
+        let rid = public::record_id(b);
+        let note = public::note_id(&rid, 0);
+        ensure!(!self.notes.contains_key(&note) && !self.spent_notes.contains(&note), "This mint record was applied already");
+        let amount = m.amount.min(t.left);
+        let ids = self.create_outputs(&rid, &asset, &[&PublicOutput { owner: m.owner, amount }], txid, height);
+        *self.minted.entry(asset.clone()).or_default() += u128::from(amount);
+        let t = self.open_tokens.get_mut(&asset).unwrap();
+        t.left -= amount;
+        t.mints += 1;
+        Ok(json!({"asset":asset,"token":hx(&t.id),"amount":amount.to_string(),"left":t.left.to_string(),"owner":hx(&m.owner),"outputs":ids}))
+    }
+    /// The open tokens (the caller sorts them by `number`, the order they were deployed in).
+    pub fn open_view(&self) -> Vec<J> {
+        let net = self.open.map(|a| a.net).unwrap_or(address::MAINNET);
+        self.open_tokens.iter().map(|(asset, t)| json!({"id":hx(&t.id),"number":t.number,"asset":asset,"tick":t.text.tick,"name":t.text.name,"max":t.text.max_units().to_string(),"lim":t.text.lim_units().to_string(),"pre":t.text.pre_units().to_string(),
+            "minted":(t.text.max_units() - t.left).to_string(),"left":t.left.to_string(),"mints":t.mints,"creator":t.creator.encode(net),"height":t.height,"txid":t.txid,"label":open::label(&t.text.tick, &t.id)})).collect()
     }
     // ---- record admission
     fn transfer(&mut self, b: &[u8], txid: &str, height: u64, domain: &[u8; 32], native: &[[u8; 32]]) -> Result<J> {
@@ -382,6 +460,7 @@ impl Pool {
         ensure!(!self.credits.contains_key(&c.binding), "Backing receipt or claim already credited");
         c.verify_sig(issuer, domain)?;
         let asset = hx(&c.asset.to_bytes());
+        ensure!(!self.open_tokens.contains_key(&asset), "An open token takes no credits");
         let rid = public::record_id(b);
         let ids = self.create_outputs(&rid, &asset, &[&PublicOutput { owner: c.owner, amount: c.amount }], txid, height);
         *self.minted.entry(asset.clone()).or_default() += u128::from(c.amount);
@@ -527,7 +606,7 @@ impl Pool {
         let Some(b) = wire else {
             return json!({"record":"ignored"});
         };
-        if !transport::known_magic(b) {
+        if !transport::known_magic(b) && !transport::open_magic(b) {
             return json!({"record":"ignored"});
         }
         let kind = match &b[..4] {
@@ -545,6 +624,8 @@ impl Pool {
                 Some(&trade::OP_RESERVE) => "trade-reserve",
                 _ => "trade-claim",
             },
+            m if m == open::MAGIC_MINT => "open-mint",
+            m if m == open::MAGIC_INSCRIPTION => "open-deploy",
             m if m == private2::MAGIC_A => "private-part-a",
             _ => "private-part-b",
         };
@@ -560,6 +641,18 @@ impl Pool {
         if kind.starts_with("trade-") && trades.is_none() {
             return json!({"record":"ignored"});
         }
+        // OPEN TOKENS: below the opening block both records are nothing. From it on, an MD1 record that is not an open deploy
+        // by its bytes and its signature is an inscription of the other ledger and nothing here, whatever else it is.
+        let opened = self.open.filter(|a| height >= a.from);
+        if matches!(kind, "open-mint" | "open-deploy") && opened.is_none() {
+            return json!({"record":"ignored"});
+        }
+        if kind == "open-deploy" {
+            let a = opened.unwrap();
+            if !open::Deploy::decode(b).is_ok_and(|d| d.verify_sig(&a.inscriptions, a.net).is_ok()) {
+                return json!({"record":"ignored"});
+            }
+        }
         let domain = self.ledger.domain;
         let mut candidate = self.clone();
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match kind {
@@ -571,6 +664,8 @@ impl Pool {
             "anchored-transfer" => candidate.anchored(b, txid, height, &domain, native),
             "lot-sale" => candidate.sale(b, txid, height, &domain, native),
             "address-move" => candidate.address_move(b, txid, height, &domain, native, moves.unwrap().net),
+            "open-deploy" => candidate.open_deploy(b, txid, height, &opened.unwrap()),
+            "open-mint" => candidate.open_mint(b, txid, height),
             k if k.starts_with("trade-") => candidate.trade(b, txid, height, &domain, native, trades.unwrap().net),
             _ => candidate.part(b, txid, height, vks, &domain),
         }))
@@ -684,8 +779,10 @@ impl Pool {
     pub fn trade_net(&self) -> Result<address::Net> {
         Ok(self.trades.context("Trading by signature is not active on this network")?.net)
     }
-    fn terms(l: &Lot) -> trade::Terms {
-        trade::Terms { amount: l.amount, price: l.price, ticker: l.ticker.clone(), seller: l.seller }
+    /// A lot's terms as a reservation's text names them: an open token by its label.
+    fn terms(&self, l: &Lot) -> trade::Terms {
+        let ticker = self.open_tokens.get(&l.asset).map_or_else(|| l.ticker.clone(), |t| open::label(&t.text.tick, &t.id));
+        trade::Terms { amount: l.amount, price: l.price, ticker, seller: l.seller }
     }
     fn trade(&mut self, b: &[u8], txid: &str, height: u64, domain: &[u8; 32], native: &[[u8; 32]], net: address::Net) -> Result<J> {
         let t = trade::Trade::decode(b)?;
@@ -698,7 +795,7 @@ impl Pool {
                 let (owner, total_in) = self.take_inputs(inputs, &asset_hex, native)?;
                 ensure!(owner.to_bytes() == seller.owner(), "Inputs do not belong to the signing address");
                 ensure!(total_in >= u128::from(*amount), "The listed notes hold less than the listed amount");
-                t.verify_sig(domain, net, None)?;
+                t.verify_sig_as(domain, net, None, self.open_label(&asset_hex, ticker)?.as_deref())?;
                 self.spend_inputs(inputs);
                 let change = u64::try_from(total_in - u128::from(*amount))?;
                 let outs = [PublicOutput { owner: trade::lot_owner(&rid), amount: *amount }, PublicOutput { owner: seller.owner(), amount: change }];
@@ -735,7 +832,7 @@ impl Pool {
                 ensure!(pb > height, "This reservation ran out before it was posted; reserve again");
                 ensure!(pb <= height + trade::MAX_RESERVE, "A reservation lasts at most {} blocks", trade::MAX_RESERVE);
                 ensure!(pb <= l.until, "The reservation would outlast the listing");
-                t.verify_sig(domain, net, Some(&Self::terms(&l)))?;
+                t.verify_sig(domain, net, Some(&self.terms(&l)))?;
                 let pay = t.body.pay_amount(l.price, domain)?;
                 self.lots.get_mut(lot).unwrap().reservations.push(Reservation { buyer: *buyer, height, pay_by: pb, pay, record: rid });
                 Ok(json!({"lot":hx(lot),"buyer":buyer.encode(net),"payBy":pb,"pay":pay.to_string()}))
@@ -872,7 +969,8 @@ impl Pool {
                 ensure!(pick.len() <= trade::MAX_INPUTS, "That needs more than four notes at once; list a smaller amount first");
                 let body = trade::Body::List { asset, until: u32::try_from(until)?, inputs: pick, amount, price, ticker: s("ticker")?.to_string(), seller };
                 body.check()?;
-                Ok(json!({"body":hx(&body.bytes()),"text":body.text(&domain, net, None)?,"code":hx(&body.code(&domain)),"until":until}))
+                let label = self.open_label(&asset_hex, s("ticker")?)?;
+                Ok(json!({"body":hx(&body.bytes()),"text":body.text_as(&domain, net, None, label.as_deref())?,"code":hx(&body.code(&domain)),"until":until}))
             }
             "tradeCancelPrepare" => {
                 let body = trade::Body::Cancel { lot: h32(s("lot")?)?, seller: addr(s("seller")?)? };
@@ -883,12 +981,16 @@ impl Pool {
                 let l = self.lots.get(&lot).context("There is no such lot")?;
                 let pay_by = q["payBy"].as_u64().context("Missing payBy")?;
                 let body = trade::Body::Reserve { lot, pay_by: u32::try_from(pay_by)?, buyer: addr(s("buyer")?)? };
-                Ok(json!({"body":hx(&body.bytes()),"text":body.text(&domain, net, Some(&Self::terms(l)))?,"pay":body.pay_amount(l.price, &domain)?.to_string(),"payBy":pay_by,"payTo":l.seller.encode(net)}))
+                Ok(json!({"body":hx(&body.bytes()),"text":body.text(&domain, net, Some(&self.terms(l)))?,"pay":body.pay_amount(l.price, &domain)?.to_string(),"payBy":pay_by,"payTo":l.seller.encode(net)}))
             }
             "tradeFinalize" => {
                 let body = trade::Trade::decode_body(&hex::decode(s("body")?)?)?;
-                let terms = body.lot().and_then(|id| self.lots.get(&id)).map(Self::terms);
-                let t = trade::Trade::attach(body, s("signature")?, &domain, net, terms.as_ref())?;
+                let terms = body.lot().and_then(|id| self.lots.get(&id)).map(|l| self.terms(l));
+                let label = match &body {
+                    trade::Body::List { asset, ticker, .. } => self.open_label(&hx(&asset.to_bytes()), ticker)?,
+                    _ => None,
+                };
+                let t = trade::Trade::attach_as(body, s("signature")?, &domain, net, terms.as_ref(), label.as_deref())?;
                 let wire = t.encode();
                 let mut copy = self.clone();
                 let r = copy.apply_carrier(Some(&wire), "0".repeat(64).as_str(), height, &[], vks);

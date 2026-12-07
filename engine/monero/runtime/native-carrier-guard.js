@@ -38,6 +38,10 @@ function extractNativePayload(extra){
   else if(tag===2){const length=Number(r.varint(255n)),content=r.take(length);if(startsWith(content,MAGIC))throw Error('Raw XN1 framing');if(startsWith(content,MARKER))chunks.push(content);
    else if(content[0]===0x7f||content[0]===0x58||content.some((b,i)=>b===0x58&&content[i+1]===0x4e))throw Error('Unknown or truncated native token framing');}
   else if(tag===3)r.take(Number(r.varint(1060n)));
+  // An XMR721 burn claim: one 0x11 field holding exactly "xmr721 claim to <address>" (one optional line end) that ends
+  // the extra. It carries no XN1 payload. Any other 0x11 field is unknown.
+  else if(tag===0x11){const c=r.take(Number(r.varint(1060n)));let t='';for(const b of c)t+=String.fromCharCode(b);
+   if(r.at!==r.data.length||!/^xmr721 claim to [1-9A-HJ-NP-Za-km-z]{95}(?:\r?\n)?$/.test(t))throw Error('Unknown extra tag');}
   else throw Error('Unknown extra tag');
  }
  if(!chunks.length)return null;

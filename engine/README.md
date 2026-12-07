@@ -10,9 +10,9 @@ Each file exists **once** in this repository, and the wallets import it from her
 
 | Folder | What it does |
 |---|---|
-| `token/` | **XMR20 tokens on Monero.** `token-format.js` handles Open and Private balances, sends (open to a Monero address, private to an `xmr20p1…` address), Make private / Make open, the private bridge to and from Solana with its fee checks, `xmr20p1…` addresses (bech32m form of the Penumbra address), and "Enable private transfers". Next to it are its two workers (`private-holder.worker.js`, `private-claim.worker.js`), the encrypted journal (`private-journal.js`), the scanner and carrier builder (`holder-*.js`), Monero-address certificates (`address-cert.js`), its screen styles (`private-format.css`) and the mainnet parameter manifest. |
+| `token/` | **XMR20 tokens on Monero.** `token-format.js` handles Open and Private balances, sends (open to a Monero address, private to an `xmr20p1…` address), Make private / Make open, the private bridge to and from Solana with its fee checks, `xmr20p1…` addresses (bech32m form of the Penumbra address), and "Enable private transfers". Next to it are its two workers (`private-holder.worker.js`, `private-claim.worker.js`), the encrypted journal (`private-journal.js`), the scanner and carrier builder (`holder-*.js`), Monero-address certificates (`address-cert.js`), its screen styles (`private-format.css`) and the mainnet parameter manifest. `mordinal-coin-guard.js` is placed ahead of the token worker bundle: coins that hold a Mordinal are never inputs of token or market transactions. |
 | `holder-wasm/` | **The holder engine.** Rust code compiled to `holder.wasm`: token keys (scheme XMR20-TKD1), local chain scanning, building and proving records, Monero carrier transactions, and the Monero Market's anchored lots (from block 3,796,100). `holder.wasm` is the built file the wallets use; the Rust sources are next to it ([README](holder-wasm/README.md)). `mordinals.wasm` is the same engine plus the Mordinals operations, which the extension's Collectibles tab runs (0.1.142+). |
-| `monero/` | **The XMR wallet.** `runtime/` holds the Monero worker exactly as installed in wallet 0.1.144: `native.worker.js` with its XMR20 coin guard (`native-carrier-guard.js`), `market-ordinary-guard.js`, `native-carrier-transaction.js` and `keys.worker.js`. `native-wallet-client.js` is the small client the website and the CLI use to talk to it. `patches/` keeps the four scripts that added the TKD1 change-freeze fix, the 3-coin split (`prepareSplit`), the choice of 2 to 16 coins (`coins`) and one transaction paying up to three exact amounts for a Mordinal purchase (`preparePayments`, 0.1.142) to the worker; `runtime/` already contains their result. |
+| `monero/` | **The XMR wallet.** `runtime/` holds the Monero worker exactly as installed in wallet 0.1.169: `native.worker.js` with its XMR20 coin guard (`native-carrier-guard.js`), `market-ordinary-guard.js`, `native-carrier-transaction.js` and `keys.worker.js`. `native-wallet-client.js` is the small client the website and the CLI use to talk to it. `patches/` keeps the four scripts that added the TKD1 change-freeze fix, the 3-coin split (`prepareSplit`), the choice of 2 to 16 coins (`coins`) and one transaction paying up to three exact amounts for a Mordinal purchase (`preparePayments`, 0.1.142) to the worker; `runtime/` already contains their result. |
 | `headless/` | **For programs without screens.** `token-ops.js` lets the CLI use the token engine: it fills the same fields and presses the same buttons a person would, and stops at every review. It does not repeat any engine logic. |
 | `shared/` | **Other code the extension and the website both use**, so it isn't copied twice: wallet helpers from the extension (`core.js`, prices, holdings, the native send and swap pages…), the older bridge SDK (`bridge-sdk/`), the native-market client and XN1 format (`native-market/`), the shared protocol constants (`protocol/`), three website modules the extension imports (`website/`, among them the SOL ⇄ wXMR swap checks), the extension's base stylesheet and the build plugin (`build-tools/`). |
 | `tests/` | Engine tests (see below). |
@@ -32,10 +32,13 @@ This writes `engine/dist/`:
 - the Monero worker files
 - the Monero library, from the npm package `monero-ts` 0.11.16
 
-It then compares every file with the one installed in **XMR20 Wallet 0.1.144** and writes
-the result to `dist/HASHES.json`. All 13 files are byte-identical, with one checked exception: the token worker imports the
-market's CommonJS codec (`market-mapcodec.cjs`), and because `engine/` is an ES-module package esbuild adds a 2-character
-interop flag to that import. Without that flag the worker is byte-identical; `build.mjs` checks exactly this. The extension, website and CLI builds call this build
+It then compares every file with the one installed in **XMR20 Wallet 0.1.169** and writes
+the result to `dist/HASHES.json`. Twelve files are byte-identical. The token worker `private-holder.worker.js` is the same
+code with other local names: the release wrote the batched block download (`holder-engine.js`) and the coin guard's call
+sites (`holder-carrier.js`, `market-worker.js`) into the minified file, and esbuild names locals differently when it
+builds them from source. `build.mjs` pins this build's hash (`BUILT`). The worker starts with
+`token/mordinal-coin-guard.js`, placed ahead of the bundle unchanged. `shared/build-tools/commonjs-interop.mjs` keeps
+esbuild from adding Node's interop flag to the CommonJS imports, as in the release builds. The extension, website and CLI builds call this build
 themselves.
 
 ## Tests
@@ -44,7 +47,7 @@ themselves.
 npm test -w engine
 ```
 
-- `engine-build.test.mjs`: the build is byte-identical to wallet 0.1.144 (apart from the interop flag above).
+- `engine-build.test.mjs`: the build matches wallet 0.1.169 (the token worker as described above).
 - `xmr20p-address.test.mjs`: `xmr20p1…` ⇄ `penumbra1…` round trips, the BIP-350 vectors, and that a mistyped address
   is refused.
 - `worker-split.test.mjs`: the Monero worker's `prepareSplit` builds one transaction to yourself with 2 equal payments

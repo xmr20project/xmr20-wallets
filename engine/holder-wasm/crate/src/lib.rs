@@ -55,8 +55,13 @@ getrandom::register_custom_getrandom!(host_random);
 
 // ------------------------------------------------------------ parameters
 /// A fresh ledger pool for this manifest's network, with the market rules from their activation height (core `market::activation`).
-fn fresh_pool(domain: [u8; 32], manifest: &Manifest) -> pool::Pool {
+/// What a saved record log says when the engine that wrote it read open deploys and mints.
+const OPEN_RULES: &str = "open-tokens-1";
+fn fresh_pool(domain: [u8; 32], manifest: &Manifest, open_test: Option<[u8; 32]>) -> pool::Pool {
     let mut p = pool::Pool::new(domain);
+    // OPEN TOKENS: open deploys and XO1 from their activation height (core `open::activation`). A test chain
+    // names the XMR721 ledger whose inscriptions announce tokens (`params` with `openTestLedger`); mainnet never does.
+    p.open = core::open::activation(&manifest.network.kind, open_test);
     p.market_from = core::market::activation(&manifest.network.kind);
     // SIGN TO MOVE (2 Nov 2026): XW1 address moves from their activation height (core `address::activation`).
     p.address_moves = core::address::activation(&manifest.network.kind);
@@ -119,6 +124,8 @@ pub struct Engine {
     // host's payments (applyBlock then resolveClaims).
     payments: BTreeMap<[u8; 32], core::trade::PaymentFacts>,
     claims_at: Option<u64>,
+    // OPEN TOKENS: the domain of a test chain's XMR721 ledger (None on mainnet, whose ledger is fixed in the core).
+    open_test: Option<[u8; 32]>,
 }
 fn facts_json(f: &core::trade::PaymentFacts) -> J {
     json!({"txid":hex::encode(f.txid),"height":f.height,"outputs":f.outputs.iter().map(|o| json!({"key":hex::encode(o.key),"ecdh":hex::encode(o.ecdh),"commitment":hex::encode(o.commitment)})).collect::<Vec<_>>()})
@@ -298,8 +305,8 @@ impl Engine {
     /// A record every reader applies at `height` (the rule the indexers store records by): a known record, with lots and address
     /// moves only from their activation heights.
     fn indexed_record(&self, extra: &[u8], height: u64) -> bool {
-        let Some(w) = transport::unframe(extra).ok().flatten() else { return false };
         let Some(pool) = self.pool.as_ref() else { return false };
+        let Some(w) = transport::unframe(extra).ok().flatten() else { return Self::open_wire(pool, extra, height).is_some() };
         if !transport::known_magic(&w) || w.len() < 4 {
             return false;
         }
@@ -355,10 +362,20 @@ impl Engine {
         let (a, b) = (self.pool_log.partition_point(|e| e.0 < height), self.pool_log.partition_point(|e| e.0 <= height));
         self.pool_log[a..b].iter().map(|e| e.1.clone()).collect()
     }
+    /// OPEN TOKENS: the record of open tokens this transaction carries at `height`, if any: an XO1, or an XMR721 mint record
+    /// that is an open deploy by its bytes and its signature, from the opening block on. Every other XMR721 record is none of
+    /// this ledger's, so it reaches neither the pool nor the record list.
+    fn open_wire(pool: &pool::Pool, extra: &[u8], height: u64) -> Option<Vec<u8>> {
+        transport::unframe_open(extra).ok().flatten().filter(|w| pool.open_record(w, height))
+    }
+    /// The record a transaction carries at `height`: one of the ledger's records as always, or a record of open tokens.
+    fn wire_at(pool: &pool::Pool, extra: &[u8], height: u64) -> Option<Vec<u8>> {
+        transport::unframe(extra).ok().flatten().or_else(|| Self::open_wire(pool, extra, height))
+    }
     fn apply_extra(&mut self, height: u64, txid: String, extra: &[u8], native: &[[u8; 32]]) -> Result<J> {
-        let wire = transport::unframe(extra).ok().flatten();
         let p = self.params.as_ref().context("params")?;
         let pool = self.pool.as_mut().context("params")?;
+        let wire = Self::wire_at(pool, extra, height);
         let before = pool.ledger.history.len();
         let result = pool.apply_carrier(wire.as_deref(), &txid, height, native, &p.vks);
         if result["record"] == "ignored" {
@@ -548,7 +565,13 @@ impl Engine {
                 let manifest: Manifest = serde_json::from_value(q["manifest"].clone()).context("Parameter manifest")?;
                 let served: Option<Config> = if q["served"].is_null() { None } else { Some(serde_json::from_value(q["served"].clone()).context("served configuration")?) };
                 let p = Params::new(manifest, served)?;
-                self.pool = Some(fresh_pool(p.domain, &p.manifest));
+                self.open_test = if q["openTestLedger"].is_null() {
+                    None
+                } else {
+                    ensure!(p.manifest.network.kind != "mainnet", "The mainnet inscription ledger is fixed");
+                    Some(bytes32(q["openTestLedger"].as_str().context("openTestLedger: a ledger domain in hex")?)?)
+                };
+                self.pool = Some(fresh_pool(p.domain, &p.manifest, self.open_test));
                 self.note_origin.clear();
                 self.records.clear();
                 self.pool_log.clear();
@@ -561,7 +584,7 @@ impl Engine {
                 Ok(json!({"domain":domain}))
             }
             "reset" => {
-                let fresh = fresh_pool(self.params()?.domain, &self.params()?.manifest);
+                let fresh = fresh_pool(self.params()?.domain, &self.params()?.manifest, self.open_test);
                 self.pool = Some(fresh);
                 self.note_origin.clear();
                 self.records.clear();
@@ -681,16 +704,26 @@ impl Engine {
                 }
                 Ok(json!({"height":height,"claims":self.settle_claims(height)?}))
             }
-            "poolSnapshot" => Ok(json!({
+            // OPEN TOKENS: a log written with the open-token rules says so (`rules`), on a ledger that has them.
+            "poolSnapshot" => {
+                let mut snapshot = json!({
                 "payments": self.payments.values().map(facts_json).collect::<Vec<_>>(),
                 "tip": self.pool_tip,
                 "log": self.pool_log.iter().map(|(h, txid, extra, kis)| json!({"height": h, "txid": txid, "extra": hex::encode(extra), "inputs": kis.iter().map(hex::encode).collect::<Vec<_>>()})).collect::<Vec<_>>()
-            })),
+                });
+                if self.pool.as_ref().is_some_and(|p| p.open.is_some()) {
+                    snapshot["rules"] = json!(OPEN_RULES);
+                }
+                Ok(snapshot)
+            }
             // Rebuilds the pool from a saved record log: a fresh pool, every record re-verified in its saved order.
             "poolRestore" => {
                 let tip = q["tip"].as_u64().context("tip")?;
                 let entries = q["log"].as_array().context("log")?;
-                let fresh = fresh_pool(self.params()?.domain, &self.params()?.manifest);
+                let fresh = fresh_pool(self.params()?.domain, &self.params()?.manifest, self.open_test);
+                // OPEN TOKENS: a log that reaches the opening block and was written by an engine without these rules holds no
+                // deploy and no mint; replaying it would leave them out. Refuse it, so the scanner starts over from the chain.
+                ensure!(!fresh.open.is_some_and(|a| tip >= a.from) || q["rules"] == OPEN_RULES, "Saved record log was written without the open token rules; rescanning");
                 self.pool = Some(fresh);
                 self.note_origin.clear();
                 self.records.clear();
@@ -819,10 +852,8 @@ impl Engine {
                     let b = hex::decode(hex_tx)?;
                     let tx = monero_wallet::transaction::Transaction::read(&mut b.as_slice()).map_err(|e| anyhow::anyhow!("Transaction: {e}"))?;
                     ensure!(hex::encode(tx.hash()) == *txid, "Transaction hash mismatch");
-                    if let Some(w) = transport::unframe(&tx.prefix().extra).ok().flatten() {
-                        if transport::known_magic(&w) {
-                            wires.push((txid.clone(), w, native::key_images(&tx)));
-                        }
+                    if let Some(w) = Self::wire_at(self.pool()?, &tx.prefix().extra, self.tip + 1) {
+                        wires.push((txid.clone(), w, native::key_images(&tx)));
                     }
                 }
                 if wires.is_empty() {
@@ -922,6 +953,28 @@ impl Engine {
             "tradeLots" | "tradeLot" | "tradeHoldings" | "tradeListPrepare" | "tradeCancelPrepare" | "tradeReservePrepare" | "tradeFinalize" | "tradeClaimRecord" => {
                 let vks = &self.params()?.vks;
                 self.pool()?.trade_op(q, vks, self.tip.max(1))
+            }
+            // OPEN TOKENS: the tokens anyone deployed, and an XO1 mint record for one of them (to this wallet's owner key unless
+            // another owner is named). The record goes out in a carrier like any other (carrierQuote with its length, carrierSign).
+            "openTokens" => {
+                let pool = self.pool()?;
+                let mut tokens = pool.open_view();
+                tokens.sort_by_key(|t| t["number"].as_u64());
+                Ok(json!({"active":pool.open.is_some_and(|a| self.tip + 1 >= a.from),"from":pool.open.map(|a| a.from),"ledger":pool.open.map(|a| hex::encode(a.inscriptions)),"tokens":tokens}))
+            }
+            "openMintRecord" => {
+                let pool = self.pool()?;
+                let asset = txt(q, "asset")?;
+                let t = pool.open_tokens.get(asset).context("Not an open token")?;
+                ensure!(t.left > 0, "This token is minted out");
+                let amount = txt(q, "amount")?.parse::<u64>().context("amount: units")?;
+                ensure!(amount >= 1 && amount <= t.text.lim_units(), "One mint takes at most {} units", t.text.lim_units());
+                let owner = if q["owner"].is_null() { self.owner_key()? } else { bytes32(q["owner"].as_str().context("owner: an owner key in hex")?)? };
+                let mut salt = [0u8; 8];
+                rand_core::RngCore::fill_bytes(&mut rand_core::OsRng, &mut salt);
+                let wire = core::open::Mint { asset: core::asset_from_bytes(&hex::decode(asset)?)?, amount, owner, salt }.encode();
+                core::open::Mint::decode(&wire)?;
+                Ok(json!({"wire":hex::encode(&wire),"bytes":wire.len(),"asset":asset,"amount":amount.min(t.left).to_string(),"owner":hex::encode(owner)}))
             }
             "addressOwner" | "addressHoldings" | "addressMovePrepare" | "addressMoveFinalize" => {
                 let vks = &self.params.as_ref().context("Parameters first")?.vks;

@@ -64,7 +64,7 @@ function nodeOrder(primary,failover){
  return failover===false?[primary]:[primary,...NODES.filter(n=>n!==primary&&n!==OWN_NODE),...(primary!==OWN_NODE?[OWN_NODE]:[])];
 }
 // Bounds count failures, never checkpoint passes: a long first scan is many passes.
-const SYNC_STALL_LIMIT=4,SYNC_RETRY_LIMIT=40,CHECKPOINT_MS=40000;
+const SYNC_STALL_LIMIT=4,SYNC_RETRY_LIMIT=40,CHECKPOINT_MS=40000,CHECKPOINT_LONG_MS=120000;
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const bytes=value=>value instanceof Uint8Array?new Uint8Array(value):value instanceof ArrayBuffer?new Uint8Array(value.slice(0)):ArrayBuffer.isView(value)?new Uint8Array(value.buffer.slice(value.byteOffset,value.byteOffset+value.byteLength)):null;
 // A wallet-cache password derived from the phrase. The app only ever stores
@@ -80,13 +80,13 @@ async function checkpoint(id,reason){
 }
 // One scan pass. A timer interrupts long passes so progress can be checkpointed
 // between batches. Closing the popup may lose the current batch, not the saved scan.
-async function scanPass(){
- stopRequested=false;const timer=setTimeout(()=>{stopRequested=true;void wallet.stopSyncing().catch(()=>{});},CHECKPOINT_MS);
+async function scanPass(ms=CHECKPOINT_MS){
+ stopRequested=false;const timer=setTimeout(()=>{stopRequested=true;void wallet.stopSyncing().catch(()=>{});},ms);
  try{await wallet.sync();}finally{clearTimeout(timer);}
 }
 async function syncWithRetry(id,primary,failover,persist){
  const order=nodeOrder(primary,failover);
- let index=0,passes=0,retries=0,stalled=0,lastHeight=await wallet.getHeight(),lastError='';
+ let index=0,passes=0,retries=0,stalled=0,lastHeight=await wallet.getHeight(),lastError='',steady=false;
  // Progress counts from the restore height: a fresh wallet's own height starts at 1
  // while it still downloads the block-hash list below the restore height.
  scanStart=Math.max(lastHeight,typeof wallet.getRestoreHeight==='function'?await wallet.getRestoreHeight().catch(()=>0):0);
@@ -96,9 +96,10 @@ async function syncWithRetry(id,primary,failover,persist){
    const target=await health(node);
    if(connectedNode!==node){await wallet.setDaemonConnection({uri:node,rejectUnauthorized:true},false);connectedNode=node;}
    post({id,progress:{phase:'syncing',node,pass:passes,retries,height:lastHeight,target,start:scanStart}});
-   if(!pauseRequested)await scanPass();
+   if(!pauseRequested)await scanPass(steady?CHECKPOINT_LONG_MS:CHECKPOINT_MS);
    const height=await wallet.getHeight(),advanced=height>lastHeight;
    if(advanced){stalled=0;lastHeight=height;}
+   steady=advanced;
    if(persist)await checkpoint(id,pauseRequested?'pause':'scan');
    if(pauseRequested){const paused=Error('Scan paused');paused.code='sync-paused';paused.sync={passes,retries,node,height,start:scanStart};throw paused;}
    if(height>=target-2){const result=await snapshot(node);result.passes=passes;result.retries=retries;result.start=scanStart;return result;}
@@ -109,6 +110,7 @@ async function syncWithRetry(id,primary,failover,persist){
   }catch(error){
    if(error?.code==='sync-paused')throw error;
    connectedNode=null; // A failed connection must be recreated, even in single-node mode.
+   steady=false;
    lastError=String(error?.message||error);
    const height=await wallet.getHeight().catch(()=>lastHeight);
    if(height>lastHeight){stalled=0;lastHeight=height;}else stalled++;
@@ -238,7 +240,7 @@ async function openWallet(data){
 // XMR20 incoming summary v1: XMR sent to this wallet that is not spendable yet, either still in the transaction pool or
 // in a block but locked (10 confirmations). wallet2 keeps change from this wallet's own sends out of incoming payments.
 async function incomingSummary(w){
- const transfers=await w.getTransfers({isIncoming:true,txQuery:{isLocked:true}});
+ const transfers=await w.getTransfers({isIncoming:true,accountIndex:0,txQuery:{isLocked:true}});
  let pendingRaw=0n,confirmingRaw=0n,count=0,minConfirmations=null;
  for(const transfer of transfers){
   const tx=transfer.getTx(),amount=BigInt(transfer.getAmount());if(amount<=0n||tx.getIsFailed?.())continue;count++;
@@ -247,10 +249,25 @@ async function incomingSummary(w){
  }
  return {pendingRaw:String(pendingRaw),confirmingRaw:String(confirmingRaw),count,minConfirmations};
 }
+// XMR20 private receive v1 (December 2026). Send, Max and Split spend account 0 only, so the balance shown is account 0's;
+// XMR in the wallet's other accounts (made by another wallet from the same phrase, such as Feather or Cake) is reported
+// apart as otherRaw. receive is the lowest subaddress of account 0, index 1 to 199, that has not received anything yet.
+// The transaction pool counts when the node serves it (the XMR20 node gateway does not); then confirmed transfers only.
+// wallet2 looks 200 subaddresses ahead and the Mordinal finders check indices below 200, so XMR and Mordinals that
+// arrive there are found again after a restore from the phrase.
+async function otherAccounts(){const all=BigInt(await wallet.getBalance()),main=BigInt(await wallet.getBalance(0));return String(all>main?all-main:0n);}
+async function freshReceive(){
+ const used=new Set();let transfers;
+ try{transfers=await wallet.getTransfers({isIncoming:true,accountIndex:0});}
+ catch{transfers=await wallet.getTransfers({isIncoming:true,accountIndex:0,txQuery:{inTxPool:false}});}
+ for(const transfer of transfers)used.add(transfer.getSubaddressIndex());
+ for(let index=1;index<200;index++)if(!used.has(index)){const address=await wallet.getAddress(0,index);return /^8[1-9A-HJ-NP-Za-km-z]{94}$/.test(address)?{address,index}:null;}
+ return null;
+}
 async function snapshot(node){
  const target=await health(node),height=await wallet.getHeight();
  if(height<target-2)throw Error('Wallet sync incomplete');
- return {address:await wallet.getPrimaryAddress(),balanceRaw:String(await wallet.getBalance()),unlockedRaw:String(await wallet.getUnlockedBalance()),height,target,node,updatedAt:Date.now(),network:'mainnet',synced:true,incoming:await incomingSummary(wallet).catch(()=>null)};
+ return {address:await wallet.getPrimaryAddress(),balanceRaw:String(await wallet.getBalance(0)),unlockedRaw:String(await wallet.getUnlockedBalance(0)),otherRaw:await otherAccounts(),receive:await freshReceive().catch(()=>null),height,target,node,updatedAt:Date.now(),network:'mainnet',synced:true,incoming:await incomingSummary(wallet).catch(()=>null)};
 }
 async function handle({data}){
  if(!data||typeof data.id!=='string')return;
@@ -318,7 +335,7 @@ async function handle({data}){
    // 28 Oct 2026: `coins` (2..16) = coins-1 equal payments to this wallet plus the change; 3 when omitted.
    const coins=data.coins===undefined?3:data.coins;
    if(!Number.isInteger(coins)||coins<2||coins>16){const error=Error('Choose between 2 and 16 coins.');error.code='split-coins';throw error;}
-   const unlocked=BigInt(await wallet.getUnlockedBalance()),part=unlocked/BigInt(coins);
+   const unlocked=BigInt(await wallet.getUnlockedBalance(0)),part=unlocked/BigInt(coins);
    if(part<200000000n){const need=(Number(200000000n*BigInt(coins))/1e12).toFixed(4).replace(/0+$/,'').replace(/\.$/,'');const error=Error('You need at least '+need+' unlocked XMR to make '+coins+' coins. Receive more XMR, or wait until incoming XMR unlocks (10 confirmations).');error.code='split-too-small';throw error;}
    const tx=await wallet.createTx({accountIndex:0,destinations:Array.from({length:coins-1},()=>({address:own,amount:part})),relay:false});
    checkInputs(tx,protectedImages);
@@ -357,8 +374,8 @@ async function handle({data}){
    if(destinations.length!==1||destinations[0].getAddress()!==data.to||String(destinations[0].getAmount())!==data.amountRaw||tx.getIsRelayed())throw Error('Transfer mismatch');
    const feeRaw=String(tx.getFee()),hash=tx.getHash();
    if(!/^[0-9]+$/.test(feeRaw)||! /^[a-f0-9]{64}$/.test(hash))throw Error('Invalid transaction');
-   const id=crypto.randomUUID();pending={id,tx,to:data.to,amountRaw:data.amountRaw,node:data.node,protectedImages,expires:Date.now()+120000};
-   result={id,to:data.to,amountRaw:data.amountRaw,feeRaw,hash,expires:pending.expires};
+   const id=crypto.randomUUID();let txKey=null;try{const k=String(tx.getKey()||'');if(/^([0-9a-f]{64}){1,17}$/.test(k))txKey=k;}catch{}pending={id,tx,to:data.to,amountRaw:data.amountRaw,node:data.node,protectedImages,expires:Date.now()+120000,txKey};
+   result={id,to:data.to,amountRaw:data.amountRaw,feeRaw,hash,expires:pending.expires,...(txKey?{txKey}:{})};
   }else if(data.action==='paymentRecoveryStatus'){
    result=await savedPaymentRead(data);
   }else if(data.action==='checkPayment'){
@@ -397,8 +414,17 @@ async function handle({data}){
      if(value.status!=='OK'||value.untrusted===true)throw Error('Payment submission uncertain');return {hash};
     }finally{canRelay=false;}
    });
+   // The transaction key of the reviewed send (a lot's claim names it with the transaction ID).
+   if(result&&typeof result==='object'&&approved.txKey)result.txKey=approved.txKey;
    // Remember the spend so a reopened wallet does not offer those coins again.
    if(data.persist!==false)await checkpoint(data.id,'relay');
+  }else if(data.action==='signText'){
+   // A message signed with the main address's spend key (wallet2 SigV2), after the person approved it in the wallet.
+   if(!wallet)throw Error('Open this wallet first');
+   if(typeof data.message!=='string'||!data.message.length||data.message.length>4096)throw Error('Invalid message');
+   const signature=await wallet.signMessage(data.message);
+   if(typeof signature!=='string'||!/^SigV[12][1-9A-HJ-NP-Za-km-z]{80,100}$/.test(signature))throw Error('Signature unavailable');
+   result={address:await wallet.getPrimaryAddress(),signature};
   }else if(data.action==='cancel'){
    pending=null;result={cancelled:true};
   }else if(data.action==='close'){

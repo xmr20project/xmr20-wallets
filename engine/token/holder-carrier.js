@@ -20,7 +20,7 @@ export function createCarrierBuilder({engine,rpc,fetch:f=globalThis.fetch,onProg
  async function feeRate(){const e=await json('get_fee_estimate',{grace_blocks:10});if(!(e.fee>0))throw Error('Daemon returned no fee estimate');return {perWeight:String(e.fee),mask:String(e.quantization_mask||1)};}
  // Cumulative RingCT output distribution per height 0..=tip (the engine checks
  // the last value against its own local count before trusting it for sampling).
- // 28 Oct 2026 (owner: a private send stopped with "signal timed out"; "it needs to work and be as fast as possible"): on mainnet
+ // A private send must not time out reading carriers: on mainnet
  // the whole list is about 23 MB and was read again for every carrier (twice per private transfer), over a 60 s limit. It is now
  // kept (in memory, and on this device when a store is given) and only the last blocks are read again. Counts below the tip
  // change only in a reorganisation, which replaces a suffix of the chain, so the re-read starts DIST_OVERLAP blocks below the
@@ -54,9 +54,10 @@ export function createCarrierBuilder({engine,rpc,fetch:f=globalThis.fetch,onProg
   // Pool awareness (fix from the restart cases): an output already spent by an UNCONFIRMED transaction in the daemon's pool
   // (for example this wallet's own carrier published by another installation, or before a restart) must not be chosen
   // again; the daemon would refuse the new carrier as a double spend. Key images spent in the pool are excluded here.
-  // The three reads are independent and run together (28 Oct 2026).
+  // The three reads are independent and run together.
   const [rate,dist,poolSpent]=await Promise.all([feeRate(),distribution(tip),poolSpentKeyImages()]);
-  let r=engine.call({op:'carrierQuote',kind,wireLen,feeRate:rate,distribution:dist,exclude:[...new Set([...excludeKeyImages,...poolSpent])]});let rounds=0;
+  // Coins that hold a Mordinal are never chosen (mordinal-coin-guard.js runs ahead of the worker bundle).
+  let r=engine.call({op:'carrierQuote',kind,wireLen,feeRate:rate,distribution:dist,exclude:[...new Set([...excludeKeyImages,...poolSpent,...(await __xmr20MordinalCoins(engine,other,'carrier'))()])]});let rounds=0;
   while(!r.ready){if(++rounds>12)throw Error('Decoy selection did not converge');
    onProgress({phase:'carrier',text:`Sampling ring members for the carrier (round ${rounds}, ${r.need.length} outputs)…`});
    const got=await other('/get_outs',{outputs:r.need.map(index=>({amount:0,index})),get_txid:false});if(got.status!=='OK'||!Array.isArray(got.outs)||got.outs.length!==r.need.length)throw Error('Daemon get_outs failed: '+(got.status||'?'));
@@ -68,7 +69,10 @@ export function createCarrierBuilder({engine,rpc,fetch:f=globalThis.fetch,onProg
  // Publish to the daemon. Re-sending the same blob is idempotent on monerod
  // (already-in-pool / already-in-chain are reported as OK), so a lost reply is
  // retried with the SAME transaction: never a second carrier, never a second fee.
- async function publish(blob){const r=await other('/send_raw_transaction',{tx_as_hex:blob,do_not_relay:false,do_sanity_checks:sanityChecks});
+ async function publish(blob){
+  // A transaction that would spend a Mordinal coin is refused here and not sent (mordinal-coin-guard.js).
+  {const refusal=await __xmr20MordinalSpendCheck(engine,other,blob,json);if(refusal)return {ok:false,status:'MORDINAL',reason:refusal,doubleSpend:true};}
+  const r=await other('/send_raw_transaction',{tx_as_hex:blob,do_not_relay:false,do_sanity_checks:sanityChecks});
   if(r.status==='OK')return {ok:true,status:'OK'};
   const reason=r.reason||r.status||'rejected';return {ok:false,status:r.status,reason,doubleSpend:Boolean(r.double_spend),invalidInput:Boolean(r.invalid_input),lowMixin:Boolean(r.low_mixin),tooBig:Boolean(r.too_big),feeTooLow:Boolean(r.fee_too_low),notRelayed:Boolean(r.not_relayed)};}
  async function inPool(txid){const p=await other('/get_transaction_pool_hashes',{});return (p.tx_hashes||[]).includes(txid);}

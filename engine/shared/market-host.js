@@ -55,7 +55,7 @@ export function emptyMarketState(){return {version:1,requests:{},approvals:{},tr
  * tokenList (optional): async () => the bridge's token rows [{asset, symbol, name, mint, decimals}], the list the main wallet
  * names tokens from. Without it only the build's own token has a name.
  */
-export function createMarketHost({client,journal,ids,manifest,marketUrl,finality,asset,accountId,tokenList=null,lotPayout=null,anchorMode=null,sessionId=randomHex(12),fetch:f=globalThis.fetch.bind(globalThis),now=()=>Math.floor(Date.now()/1000),log=()=>{},onChange=()=>{}}){
+export function createMarketHost({client,journal,ids,manifest,marketUrl,finality,asset,accountId,tokenList=null,openTokens=null,lotPayout=null,anchorMode=null,sessionId=randomHex(12),fetch:f=globalThis.fetch.bind(globalThis),now=()=>Math.floor(Date.now()/1000),log=()=>{},onChange=()=>{}}){
  const {ownerKey,nativeAddress,tokenAddress}=ids;
  let doc=emptyMarketState(),holder=null,mst=null,synced=null,syncError=null,nftIndex={tokens:[],indexedHeight:-1,confirmations:finality},busy=Promise.resolve(),closed=false;
  const serial=fn=>{const p=busy.then(fn);busy=p.catch(()=>{});return p;};
@@ -83,8 +83,20 @@ export function createMarketHost({client,journal,ids,manifest,marketUrl,finality
    if(next.size)tokens=next;
   }catch(e){log('token list',publicError(e));}
  })().finally(()=>{tokenRead=null;});
- const tokenOf=a=>tokens.get(a)||(a===asset?OWN_TOKEN:null);
- const named=async a=>{if(tokenList&&!tokenOf(a)){if(tokenRead)await tokenRead;else if(Date.now()-tokensAsked>30000)await readTokens();}return tokenOf(a);};
+ // Open tokens, from the wallet's own token ledger: read again whenever a token has no name (the read is local).
+ let opened=new Map(),openAsked=0,openRead=null,openWait=2000;
+ const readOpen=()=>openRead??=(async()=>{
+  openAsked=Date.now();
+  try{const next=new Map();
+   const rows=await Promise.race([openTokens(),new Promise((_,no)=>setTimeout(()=>no(Error('timed out')),15000))]);
+   for(const t of rows||[]){const m=/^([0-9A-Za-z]{1,12}) \(token ([0-9a-f]{16})\)$/.exec(typeof t?.label==='string'?t.label:'');
+    if(!m||!hex32.test(t.asset||'')||!hex32.test(t.id||'')||!t.id.startsWith(m[2])||next.has(t.asset))continue;
+    next.set(t.asset,{asset:t.asset,symbol:(m[1]+'#'+m[2]).slice(0,16),name:plainText(t.name,80)||plainText(t.tick,80)||m[1],mint:null,decimals:MARKET_DECIMALS,token:t.id,label:t.label});}
+   opened=next;
+  }catch(e){log('open tokens',publicError(e));}
+ })().finally(()=>{openRead=null;});
+ const tokenOf=a=>opened.get(a)||tokens.get(a)||(a===asset?OWN_TOKEN:null);
+ const named=async a=>{if(openTokens&&!tokenOf(a)){if(openRead)await openRead;else if(Date.now()-openAsked>2000)await readOpen();}if(tokenList&&!tokenOf(a)){if(tokenRead)await tokenRead;else if(Date.now()-tokensAsked>30000)await readTokens();}return tokenOf(a);};
  // What a review or a view says about a token: its name when the wallet has one, else the token id alone.
  const tokenView=a=>tokenOf(a)||{asset:a,symbol:null,name:null,mint:null,decimals:null};
  const tokenFields=a=>({asset:a,tokenInfo:tokenView(a)});
@@ -300,12 +312,15 @@ export function createMarketHost({client,journal,ids,manifest,marketUrl,finality
   const reserve=[];for(const t of Object.values(doc.trades))if(t.role==='buyer'&&t.fundingKeyImages&&LIVE_BUYER.has(t.phase))reserve.push(...t.fundingKeyImages);
   if(reserve.length)await w.recoverReserve(reserve).catch(e=>log('recoverReserve',publicError(e)));
   await update(m=>{m.relayKey??=newRelayKey();m.events.push({at:Date.now(),label:'start',session:sessionId});});
-  if(tokenList)void readTokens();
+  if(tokenList)void readTokens();if(openTokens)await readOpen();
  }
  async function tick(){
   if(closed)return;
   try{holder=await w.sync();mst=await w.marketStatus();synced=Date.now();syncError=null;}catch(e){syncError=publicError(e);onChange();return;}
   if(tokenList&&!tokenRead&&Date.now()-tokensAsked>600000)void readTokens();
+  // A held token without a name: read again soon, then less and less often while it stays unnamed.
+  const unnamed=()=>Boolean(mst)&&[...Object.keys(mst.openBalances||{}),...Object.keys(mst.lotBalances||{})].some(a=>!tokenOf(a));
+  if(openTokens&&!openRead&&(Date.now()-openAsked>600000||(Date.now()-openAsked>openWait&&unnamed()))){await readOpen();openWait=unnamed()?Math.min(openWait*2,120000):2000;}
   if(nftsOn){
    try{nftIndex=await mk('/api/nfts');}catch(e){log('nft index',publicError(e));}
    try{nftLedger=await w.nftLedger();}catch(e){log('nft ledger',publicError(e));}
@@ -849,7 +864,7 @@ export function createMarketHost({client,journal,ids,manifest,marketUrl,finality
   const assets=synced&&st?Object.fromEntries([...new Set([...Object.keys(st.openBalances||{}),...Object.keys(st.lotBalances||{}),...Object.keys(sh||{})])].filter(a=>hex32.test(a))
    .map(a=>[a,{openAtoms:st.openBalances?.[a]||'0',lotAtoms:st.lotBalances?.[a]||'0',privateAtoms:sh?(sh[a]||'0'):null}]).filter(([,v])=>v.openAtoms!=='0'||v.lotAtoms!=='0'||(v.privateAtoms||'0')!=='0')):null;
   const seen=new Set([asset,...Object.keys(assets||{}),...(st?.lots||[]).map(l=>l.asset||lotAsset(l.id)),...Object.values(doc.offers).map(o=>o.asset||lotAsset(o.lot)),...Object.values(doc.trades).filter(t=>t.kind!=='nft').map(tradeAsset),...Object.values(doc.waiting).map(x=>x.review?.asset||asset)]);
-  const tokenNames=Object.fromEntries([...seen].map(a=>tokenOf(a)).filter(Boolean).map(t=>[t.asset,{symbol:t.symbol,name:t.name,mint:t.mint,decimals:t.decimals}]));
+  const tokenNames=Object.fromEntries([...seen].map(a=>tokenOf(a)).filter(Boolean).map(t=>[t.asset,{symbol:t.symbol,name:t.name,mint:t.mint,decimals:t.decimals,...(t.token?{token:t.token,label:t.label}:{})}]));
   return {binding:binding(),assets,tokens:tokenNames,sync:{state:syncError?'unavailable':(synced?'ready':'syncing'),tipHeight:synced&&st?st.tip:null,error:syncError},
    balances:{openAtoms:synced&&st?(st.openBalances[asset]||'0'):null,lotAtoms:synced&&st?(st.lotBalances[asset]||'0'):null,privateAtoms:synced?shielded:null,nativeAvailablePiconero:synced&&n?n.unlocked:null,nativeLockedPiconero:synced&&n?n.locked:null,nativeReservedPiconero:synced&&n?n.reserved:null},
    lots:(st?.lots||[]).map(l=>({id:l.id,asset:l.asset||lotAsset(l.id),quantityAtoms:l.amount,height:l.height,confirmations:l.confirmations,tradable:l.tradable,anchorHeld:l.anchorHeld,listed:Object.values(doc.offers).find(o=>o.lot===l.id&&['listed','posting'].includes(o.status))?.offerId||null,released:Object.values(doc.trades).some(t=>t.role==='seller'&&t.lot===l.id&&t.phase==='released'),listable:Boolean(l.anchorHeld&&l.confirmations>=1),autoList:doc.lots[l.id]?.autoList?{status:doc.lots[l.id].autoList.status,totalPiconero:doc.lots[l.id].autoList.price,error:doc.lots[l.id].autoList.error||null}:null})),

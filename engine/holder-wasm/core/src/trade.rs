@@ -217,11 +217,16 @@ impl Body {
     }
     /// The exact text the signer signs (without the variant's line ending). A reservation names the lot's terms.
     pub fn text(&self, domain: &[u8; 32], net: Net, terms: Option<&Terms>) -> Result<String> {
+        self.text_as(domain, net, terms, None)
+    }
+    /// OPEN TOKENS: `label` is how a listing's text names the token when the ledger names it otherwise than by the ticker field
+    /// (a reservation takes the name from the lot's terms).
+    pub fn text_as(&self, domain: &[u8; 32], net: Net, terms: Option<&Terms>, label: Option<&str>) -> Result<String> {
         let code = hex::encode(self.code(domain));
         Ok(match self {
             Body::List { until, amount, price, ticker, seller, .. } => format!(
                 "XMR20 list: sell {} {} for {} XMR paid to {}; valid until block {}; code {}",
-                token_amount(*amount), ticker, xmr_amount(*price), seller.encode(net), until, code
+                token_amount(*amount), label.unwrap_or(ticker), xmr_amount(*price), seller.encode(net), until, code
             ),
             Body::Cancel { lot, seller } => format!("XMR20 cancel listing {}; from {}; code {}", &hex::encode(lot)[..16], seller.encode(net), code),
             Body::Reserve { pay_by, buyer, .. } => {
@@ -284,17 +289,23 @@ impl Trade {
         b
     }
     pub fn verify_sig(&self, domain: &[u8; 32], net: Net, terms: Option<&Terms>) -> Result<()> {
+        self.verify_sig_as(domain, net, terms, None)
+    }
+    pub fn verify_sig_as(&self, domain: &[u8; 32], net: Net, terms: Option<&Terms>, label: Option<&str>) -> Result<()> {
         let Some(who) = self.body.signer() else { return Ok(()) };
-        let mut text = self.body.text(domain, net, terms)?;
+        let mut text = self.body.text_as(domain, net, terms, label)?;
         text.push_str(SUFFIX[self.variant as usize]);
         ensure!(verify_spend_signature(text.as_bytes(), who, &self.c, &self.r), "Invalid trade signature");
         Ok(())
     }
     /// Relay helper: attach a pasted "SigV2…" signature, finding the line ending the copy added.
     pub fn attach(body: Body, signature: &str, domain: &[u8; 32], net: Net, terms: Option<&Terms>) -> Result<Self> {
+        Self::attach_as(body, signature, domain, net, terms, None)
+    }
+    pub fn attach_as(body: Body, signature: &str, domain: &[u8; 32], net: Net, terms: Option<&Terms>, label: Option<&str>) -> Result<Self> {
         let (c, r) = address::parse_signature(signature)?;
         let who = *body.signer().context("A claim is not signed")?;
-        let text = body.text(domain, net, terms)?;
+        let text = body.text_as(domain, net, terms, label)?;
         let variant = (0..SUFFIX.len() as u8)
             .find(|v| verify_spend_signature(format!("{}{}", text, SUFFIX[*v as usize]).as_bytes(), &who, &c, &r))
             .context("This signature is not for this text from this address. Sign the exact text with the address it names to sign.")?;

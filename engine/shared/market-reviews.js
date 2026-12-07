@@ -11,9 +11,10 @@ export const short=h=>typeof h==='string'&&h.length>16?h.slice(0,8)+'…'+h.slic
 // The token of a lot review (14 Nov 2026): its ticker in place of "XMR20", and under the amount one line with its name and short
 // Solana mint, because tickers repeat. A review without token details is the build's own token, XMR20, as before. A token
 // without a name (a review saved before lots had a token) shows its token id; such a purchase is not approved (market-host.js).
-export const tokenSymbol=r=>r?.tokenInfo?r.tokenInfo.symbol||'tokens':'XMR20';
+export const tokenSymbol=r=>r?.tokenInfo?r.tokenInfo.label||r.tokenInfo.symbol||'tokens':'XMR20';
 export function tokenLine(r){const t=r?.tokenInfo;if(!t)return '';
  if(!t.symbol)return `<small>Token ${esc(short(r.asset))}</small>`;
+ if(t.label)return `<small>Made on Monero (open mint)${t.name&&t.name!==t.label.split(' (')[0]?' · named “'+esc(t.name)+'”':''}</small>`;
  if(!t.mint&&(t.name||t.symbol)===t.symbol)return '';
  return `<small>${esc(t.name||t.symbol)}${t.mint?' · mint '+esc(short(t.mint)):''}</small>`;}
 export function lines(rows){return `<dl class="wl-lines">${rows.filter(Boolean).map(([k,v,cls])=>`<div class="${cls||''}"><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>`;}

@@ -1,5 +1,5 @@
-// XMR20 open-owner certificates (28 Oct 2026; owner: "open transfers will be sent to xmr addresses, and private will use a
-// second address"). Each wallet account publishes which OPEN owner key belongs to its ordinary (primary) Monero address on one
+// XMR20 open-owner certificates: open transfers go to the ordinary Monero address, private ones to a second address.
+// Each wallet account publishes which OPEN owner key belongs to its ordinary (primary) Monero address on one
 // token ledger, signed with that address's private spend key. A sender's wallet looks the certificate up by the recipient's
 // Monero address and verifies it against the public spend key inside that address, so the directory that stores certificates
 // cannot redirect tokens. The PRIVATE receiving address is never part of a certificate: it stays separate and unpublished.

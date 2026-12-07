@@ -3,6 +3,8 @@
 // distribution it is given, which must equal what the previous code built from one whole-chain read.
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createCarrierBuilder} from '../token/holder-carrier.js';
+// The worker bundle starts with token/mordinal-coin-guard.js; these tests check the distribution only, so no coin is set aside.
+globalThis.__xmr20MordinalCoins=async()=>()=>[];
 
 const RINGCT=5;
 function chain(height,{fork=null}={}){// cumulative outputs per height; fork: {at, extra} adds outputs from `at` on (another branch)
