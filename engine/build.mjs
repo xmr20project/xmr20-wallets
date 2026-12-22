@@ -6,13 +6,13 @@
 //   holder.wasm, parameters-manifest.json                the holder engine and its mainnet parameter manifest
 //   native.worker.js and its three helpers, keys.worker.js   the Monero worker, copied from engine/monero/runtime/
 //   monero-0.11.16.js, monero-full-0.11.16.js             the Monero library (npm package monero-ts 0.11.16)
-// It then compares every file with the one installed in XMR20 Wallet 0.1.173 and writes dist/HASHES.json.
+// It then compares every file with the one installed in XMR20 Wallet 0.1.174 and writes dist/HASHES.json.
 import {readFile,writeFile,mkdir,copyFile,rm} from 'node:fs/promises';import {createHash} from 'node:crypto';import {join,dirname} from 'node:path';
 import {createRequire} from 'node:module';
 import {plainInteropPlugin} from './shared/build-tools/commonjs-interop.mjs';
 const here=import.meta.dirname,dist=join(here,'dist'),require=createRequire(join(here,'package.json'));
 const sha=b=>createHash('sha256').update(b).digest('hex');
-// The files installed in XMR20 Wallet 0.1.173 (extension folder vendor/).
+// The files installed in XMR20 Wallet 0.1.174 (extension folder vendor/).
 //   holder.wasm               the engine xmr20-holder-wasm 0.0.7-address-moves with fast start, sign to trade and open tokens, built
 //                             with the mainnet start blocks 3,796,100 (market), 3,797,288 (address moves), 3,797,400 (trades) and
 //                             3,812,510 (open tokens); the version string stays 0.0.7 so saved scan progress resumes. The build
@@ -61,7 +61,7 @@ export async function buildEngine({out=dist,quiet=false}={}){
  const files={},differs=[];
  for(const f of Object.keys(INSTALLED)){files[f]=sha(await readFile(join(out,f)));if(files[f]!==INSTALLED[f])differs.push(f);}
  await writeFile(join(out,'HASHES.json'),JSON.stringify({sameAsInstalled:differs.length===0,differs,files},null,1)+'\n');
- if(!quiet)console.log(differs.length?`Engine built in ${out}. These files differ from XMR20 Wallet 0.1.173: ${differs.join(', ')}`:`Engine built in ${out}. All ${Object.keys(files).length} files match XMR20 Wallet 0.1.173 byte for byte.`);
+ if(!quiet)console.log(differs.length?`Engine built in ${out}. These files differ from XMR20 Wallet 0.1.174: ${differs.join(', ')}`:`Engine built in ${out}. All ${Object.keys(files).length} files match XMR20 Wallet 0.1.174 byte for byte.`);
  return {files,differs};
 }
 if(process.argv[1]===import.meta.filename)await buildEngine();

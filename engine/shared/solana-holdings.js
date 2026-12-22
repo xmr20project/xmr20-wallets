@@ -18,6 +18,14 @@ const pause=(ms,signal)=>new Promise((resolve,reject)=>{
  const timer=setTimeout(resolve,ms);signal.addEventListener('abort',()=>{clearTimeout(timer);reject(signal.reason);},{once:true});
 });
 async function concurrently(items,limit,fn){const out=new Array(items.length);let next=0;await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(next<items.length){const i=next++;try{out[i]=await fn(items[i],i);}catch(error){next=items.length;throw error;}}}));return out;}
+// The token program of each mint read before. A mint keeps its program and its decimals for good, so a remembered mint needs one
+// account read (the wallet's token account) instead of three. Public facts only, renewed after a week.
+const MINTS_SLOT='xmr20-solana-mints-v1',MINTS_MS=604800000,PROGRAMS={spl:TOKEN_PROGRAM_ID,'2022':TOKEN_2022_PROGRAM_ID};
+function rememberedMints(storage,now){
+ try{const v=JSON.parse(storage.getItem(MINTS_SLOT));if(v.at<=now&&now-v.at<MINTS_MS&&v.mints&&typeof v.mints==='object')return {at:v.at,mints:new Map(Object.entries(v.mints).filter(([,p])=>Object.hasOwn(PROGRAMS,p)))};}catch{}
+ return {at:now,mints:new Map()};
+}
+function saveMints(storage,{at,mints}){try{storage.setItem(MINTS_SLOT,JSON.stringify({at,mints:Object.fromEntries(mints)}));}catch{}}
 const need=(v,m)=>{if(!v)throw Error(m);};
 const mintAddress=v=>{try{return typeof v==='string'&&new PublicKey(v).toBase58()===v;}catch{return false;}};
 const uuid=v=>typeof v==='string'&&/^[a-f0-9-]{36}$/.test(v);
@@ -55,19 +63,20 @@ function accountInfo(v){
 // `endpoint`: one service that takes JSON-RPC inside {action:'walletRpc',rpc} (the xmr20.org read service, or the website's
 // read route), as before. `endpoints`: instead, a list of Solana nodes (or a function giving it) tried in turn until one
 // answers as mainnet and gives every balance; plain JSON-RPC, except the xmr20.org read service. The extension popup passes
-// the node chosen in Settings this way.
-export async function loadSolanaHoldings(owner,{fetcher=fetch,signal,now=Date.now,endpoint=ENDPOINT,endpoints=null,catalogEndpoint=CATALOG}={}){
+// the node chosen in Settings this way. `storage`: where the token programs of known mints are kept; without it every read
+// proves each mint again.
+export async function loadSolanaHoldings(owner,{fetcher=fetch,signal,now=Date.now,endpoint=ENDPOINT,endpoints=null,catalogEndpoint=CATALOG,storage=null}={}){
  need(mintAddress(owner),'Invalid Solana address.');
- if(endpoints===null)return loadFrom(owner,{fetcher,signal,now,endpoint,catalogEndpoint,wrap:true,timeoutMs:18000});
+ if(endpoints===null)return loadFrom(owner,{fetcher,signal,now,endpoint,catalogEndpoint,storage,wrap:true,timeoutMs:18000});
  const list=typeof endpoints==='function'?endpoints():endpoints;need(Array.isArray(list)&&list.length>0&&list.length<=5,'No Solana node configured.');
  let last;
  for(const url of list){
-  try{return await loadFrom(owner,{fetcher,signal,now,endpoint:url,catalogEndpoint,wrap:false,timeoutMs:list.length>1?10000:18000});}
+  try{return await loadFrom(owner,{fetcher,signal,now,endpoint:url,catalogEndpoint,storage,wrap:false,timeoutMs:list.length>1?10000:18000});}
   catch(error){if(signal?.aborted)throw error;last=error;}
  }
  throw last;
 }
-async function loadFrom(owner,{fetcher,signal,now,endpoint,catalogEndpoint,wrap,timeoutMs}){
+async function loadFrom(owner,{fetcher,signal,now,endpoint,catalogEndpoint,storage,wrap,timeoutMs}){
  const sender=new PublicKey(owner);
  const scope=signal?AbortSignal.any([signal,AbortSignal.timeout(timeoutMs)]):AbortSignal.timeout(timeoutMs);
  async function json(url,options={}){
@@ -91,21 +100,28 @@ async function loadFrom(owner,{fetcher,signal,now,endpoint,catalogEndpoint,wrap,
  need(catalog?.schema==='xmr20-launches-v1'&&catalog.solanaNetwork==='mainnet-beta'&&catalog.moneroNetwork==='mainnet'&&Array.isArray(catalog.tokens)&&catalog.tokens.length<=10000,'Token catalog unavailable.');
  const tokens=catalogHoldings(catalog.tokens);
  need(new Set(tokens.map(t=>t.mint)).size===tokens.length&&new Set(tokens.map(t=>t.id??t.mint)).size===tokens.length,'Duplicate token identity.');
- // Each mint and its two possible token accounts are read in one call, so they share one slot. A call holds 30 tokens, or 3
- // on a node that takes only 10 accounts per call; rows keep catalog order.
+ // A remembered mint needs only the wallet's token account. Any other mint is read with its two possible token accounts in
+ // one call, so they share one slot. Rows keep catalog order.
+ const known=rememberedMints(storage,now()),items=tokens.map(token=>{
+  const mint=new PublicKey(token.mint),program=PROGRAMS[known.mints.get(token.mint)],account=p=>getAssociatedTokenAddressSync(mint,sender,false,p);
+  return {token,mint,program,keys:program?[account(program)]:[mint,account(TOKEN_PROGRAM_ID),account(TOKEN_2022_PROGRAM_ID)]};
+ });
  const readBatch=async batch=>{
-  const keys=batch.flatMap(t=>{const mint=new PublicKey(t.mint);return [mint,getAssociatedTokenAddressSync(mint,sender,false,TOKEN_PROGRAM_ID),getAssociatedTokenAddressSync(mint,sender,false,TOKEN_2022_PROGRAM_ID)];});
+  const keys=batch.flatMap(item=>item.keys);
   const reply=await rpc('getMultipleAccounts',[keys.map(k=>k.toBase58()),{encoding:'base64',commitment:'finalized'}]);
   need(Number.isSafeInteger(reply?.context?.slot)&&reply.context.slot>0&&Array.isArray(reply.value)&&reply.value.length===keys.length,'Incomplete Solana balances.');
-  return {batch,keys,reply};
+  return {batch,reply};
  };
  // There are many small calls, so one that fails is asked once more before the whole read is given up.
  const readSmall=async batch=>{
   try{return await readBatch(batch);}catch(error){if(scope.aborted)throw error;await pause(RETRY_MS,scope);return readBatch(batch);}
  };
  const inBatches=(accounts,atOnce,read)=>{
-  const size=Math.floor(accounts/3),batches=[];
-  for(let start=0;start<tokens.length;start+=size)batches.push(tokens.slice(start,start+size));
+  const batches=[];let room=0;
+  for(const item of items){
+   if(item.keys.length>room){batches.push([]);room=accounts;}
+   batches.at(-1).push(item);room-=item.keys.length;
+  }
   return concurrently(batches,atOnce,read);
  };
  const smallCalls=()=>inBatches(FREE_NODE_ACCOUNTS,6,readSmall);
@@ -118,17 +134,23 @@ async function loadFrom(owner,{fetcher,signal,now,endpoint,catalogEndpoint,wrap,
   replies=await smallCalls();
   if(!smallCallNodes.has(fetcher))smallCallNodes.set(fetcher,new Set());smallCallNodes.get(fetcher).add(endpoint);
  }
- const rows=[];let checked=0,minSlot=Infinity,partial=false;
- for(const {batch,keys,reply} of replies){
-  minSlot=Math.min(minSlot,reply.context.slot);
-  for(let i=0;i<batch.length;i++){
-   const token=batch[i],mintKey=keys[3*i];checked++;
+ const rows=[];let checked=0,minSlot=Infinity,partial=false,learned=false;
+ for(const {batch,reply} of replies){
+  minSlot=Math.min(minSlot,reply.context.slot);let at=0;
+  for(const {token,mint:mintKey,program:remembered,keys} of batch){
+   const accounts=reply.value.slice(at,at+keys.length);at+=keys.length;checked++;
    try{
-    const info=accountInfo(reply.value[3*i]);need(info&&!info.executable&&[TOKEN_PROGRAM_ID,TOKEN_2022_PROGRAM_ID].some(p=>p.equals(info.owner)),'Token mint unavailable.');
-    const mint=unpackMint(mintKey,info,info.owner);need(mint.isInitialized&&mint.decimals===6,'Unsupported token decimals.');
-    const at=3*i+(info.owner.equals(TOKEN_PROGRAM_ID)?1:2),raw=accountInfo(reply.value[at]);if(!raw)continue;
-    need(!raw.executable&&raw.owner.equals(info.owner),'Unexpected token-account program.');
-    const holding=unpackAccount(keys[at],raw,info.owner);
+    let program=remembered,raw;
+    if(program)raw=accountInfo(accounts[0]);
+    else{
+     const info=accountInfo(accounts[0]);need(info&&!info.executable&&[TOKEN_PROGRAM_ID,TOKEN_2022_PROGRAM_ID].some(p=>p.equals(info.owner)),'Token mint unavailable.');
+     const mint=unpackMint(mintKey,info,info.owner);need(mint.isInitialized&&mint.decimals===6,'Unsupported token decimals.');
+     const classic=info.owner.equals(TOKEN_PROGRAM_ID);program=classic?TOKEN_PROGRAM_ID:TOKEN_2022_PROGRAM_ID;
+     known.mints.set(token.mint,classic?'spl':'2022');learned=true;raw=accountInfo(accounts[classic?1:2]);
+    }
+    if(!raw)continue;
+    need(!raw.executable&&raw.owner.equals(program),'Unexpected token-account program.');
+    const holding=unpackAccount(getAssociatedTokenAddressSync(mintKey,sender,false,program),raw,program);
     need(holding.isInitialized&&holding.owner.equals(sender)&&holding.mint.equals(mintKey)&&holding.amount<=1000000000000000n,'Token balance belongs to another wallet.');
     if(holding.amount===0n)continue;
     const launch=token.id===undefined;
@@ -136,5 +158,6 @@ async function loadFrom(owner,{fetcher,signal,now,endpoint,catalogEndpoint,wrap,
    }catch{partial=true;}
   }
  }
+ if(learned&&storage)saveMints(storage,known);
  scope.throwIfAborted();return {rows,complete:!partial,checked,cached:false,slot:Number.isFinite(minSlot)?minSlot:null};
 }
