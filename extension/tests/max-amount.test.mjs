@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {maximumRaw,inputAmount,fillMaximum,TOKEN_TRANSFER_LIMIT} from '../../engine/token/max-amount.js';
+import {maximumRaw,inputAmount,fillMaximum,splitSpendable,TOKEN_TRANSFER_LIMIT} from '../../engine/token/max-amount.js';
 import {solanaMaximum} from '../../engine/shared/solana-max.js';
 import {Keypair} from '@solana/web3.js';
 test('Max preserves atomic precision, excludes fees and reservations, and never subtracts transfer tax twice',()=>{
@@ -23,4 +23,15 @@ test('SOL Max uses the fee for the actual sender and recipient without signing o
  const rpc={getLatestBlockhash:async()=>({blockhash:Keypair.generate().publicKey.toBase58(),lastValidBlockHeight:1}),getBalance:async()=>1000000,getFeeForMessage:async message=>{messages++;assert.equal(message.accountKeys[0].toBase58(),owner);assert.ok(message.accountKeys.some(k=>k.toBase58()===to));return {value:5000};}};
  assert.equal(await solanaMaximum(owner,to,{rpc}),'995000');assert.equal(messages,1);
  rpc.getFeeForMessage=async()=>({value:null});await assert.rejects(()=>solanaMaximum(owner,to,{rpc}),/fee unavailable/);
+});
+
+test('Spendable open balance leaves out reserved notes and Monero Market lots',()=>{
+ const notes=[{id:'a',amount:'9000000000000'},{id:'b',amount:'755000000000'},{id:'c',amount:'50000000000',anchored:true},{id:'d',amount:'1000000',spent:true}];
+ assert.deepEqual(splitSpendable('9805000000000',notes),{free:'9755000000000',held:'0',lots:'50000000000'});
+ assert.deepEqual(splitSpendable('9805000000000',notes,{reserved:new Set(['b'])}),{free:'9000000000000',held:'755000000000',lots:'50000000000'});
+ // A reserved note that is also anchored counts once, as reserved; nothing goes below zero when the engine total lags the notes.
+ assert.deepEqual(splitSpendable('9805000000000',notes,{reserved:new Set(['c'])}),{free:'9755000000000',held:'50000000000',lots:'0'});
+ assert.deepEqual(splitSpendable('40000000000',notes),{free:'0',held:'0',lots:'40000000000'});
+ assert.deepEqual(splitSpendable('0',[]),{free:'0',held:'0',lots:'0'});
+ assert.deepEqual(splitSpendable('7',[{commitment:'x',amount:'3'}],{key:'commitment',reserved:new Set(['x'])}),{free:'4',held:'3',lots:'0'});
 });

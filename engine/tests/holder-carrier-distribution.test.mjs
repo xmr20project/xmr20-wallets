@@ -19,10 +19,10 @@ function daemon(state){
   if(body.method==='get_output_distribution'){const {from_height:from,to_height:to}=body.params;reads.push([from,to]);const start=Math.max(from,RINGCT);
    return reply({result:{distributions:[{start_height:start,base:start>0?counts[start-1]:0,distribution:counts.slice(start,to+1)}]}});}
   throw Error('unexpected '+url+' '+body.method);};
- return {fetch,reads};}
+ return {fetch,reads,tip:()=>state.counts.length-1};}
 // What the code before 28 Oct built: one whole-chain read, mapped onto heights 0..=tip.
 const previous=(counts,tip)=>{const out=new Array(tip+1).fill(0);for(let h=0;h<=tip;h++){const i=h-RINGCT;out[h]=i<0?0:counts[RINGCT+Math.min(i,counts.length-1-RINGCT)];}return out;};
-function builder(d,store){const seen=[];const engine={call:req=>{if(req.op==='carrierQuote'){seen.push(req.distribution);return {ready:true,quoteId:'q'};}throw Error('op '+req.op);}};
+function builder(d,store){const seen=[];const engine={call:req=>{if(req.op==='carrierQuote'){seen.push(req.distribution);return {ready:true,quoteId:'q'};}if(req.op==='nativeStatus')return {tip:d.tip()};throw Error('op '+req.op);}};
  return {seen,carrier:createCarrierBuilder({engine,rpc:'http://node',fetch:d.fetch,distributionStore:store})};}
 
 test('the whole list is read once; later quotes read only the last blocks and give the engine the same numbers',async()=>{

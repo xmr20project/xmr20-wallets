@@ -6,24 +6,24 @@
 //   holder.wasm, parameters-manifest.json                the holder engine and its mainnet parameter manifest
 //   native.worker.js and its three helpers, keys.worker.js   the Monero worker, copied from engine/monero/runtime/
 //   monero-0.11.16.js, monero-full-0.11.16.js             the Monero library (npm package monero-ts 0.11.16)
-// It then compares every file with the one installed in XMR20 Wallet 0.1.169 and writes dist/HASHES.json.
+// It then compares every file with the one installed in XMR20 Wallet 0.1.172 and writes dist/HASHES.json.
 import {readFile,writeFile,mkdir,copyFile,rm} from 'node:fs/promises';import {createHash} from 'node:crypto';import {join,dirname} from 'node:path';
 import {createRequire} from 'node:module';
 import {plainInteropPlugin} from './shared/build-tools/commonjs-interop.mjs';
 const here=import.meta.dirname,dist=join(here,'dist'),require=createRequire(join(here,'package.json'));
 const sha=b=>createHash('sha256').update(b).digest('hex');
-// The files installed in XMR20 Wallet 0.1.169 (extension folder vendor/).
+// The files installed in XMR20 Wallet 0.1.172 (extension folder vendor/).
 //   holder.wasm               the engine xmr20-holder-wasm 0.0.7-address-moves with fast start, sign to trade and open tokens, built
 //                             with the mainnet start blocks 3,796,100 (market), 3,797,288 (address moves), 3,797,400 (trades) and
 //                             3,812,510 (open tokens); the version string stays 0.0.7 so saved scan progress resumes. The build
 //                             machine's home folder in its panic-message paths is a placeholder (holder-wasm/README.md).
 //   private-holder.worker.js  the token worker: market operations, open tokens, the batched block download and the Mordinal coin
-//                             guard (token/mordinal-coin-guard.js ahead of the bundle). See BUILT below.
+//                             guard (token/mordinal-coin-guard.js ahead of the bundle).
 //   native.worker.js          the Monero worker (monero/runtime/): signText, transaction keys with prepared sends, longer scan
 //                             passes once a sync is under way, account-0 balances and a fresh receive subaddress.
 //   native-carrier-guard.js   the coin guard, which also reads XMR721 burn claims.
 export const INSTALLED={
- 'private-holder.worker.js':'ddeb620b48d285883e92be641032a4d3171b25c4ebd208a5afa3bc037c3b9a0f',
+ 'private-holder.worker.js':'dd20aebf0f960db867f921f628fdcb51503e8e3c27b59e6ece89ad69b9b5915b',
  'private-claim.worker.js':'d896b51fe12fa19612c6b95377ebf9a497de3e458a4c2637ac50c126a78ead79',
  'holder.wasm':'12a534643ac47947550e4c733a5ed5159c7b230136f1b3fd333a317073dfbdf7',
  'parameters-manifest.json':'1b1a27dcb1c4b3d93e4b38963c0b32595e44362a86296aa9445f468a51f1841b',
@@ -36,9 +36,6 @@ export const INSTALLED={
  'monero-full-0.11.16.js':'2e53c27e4518c5e59ae9f6378550cd00c68bb0221d8ee751bd0a12cc39263c3e',
  'LICENSE.txt':'1ff271e3025cb8284c3ae3091ba19ee1dd1610cd984fddb98b582776de960127',
  'monero.worker.js.LICENSE.txt':'b56b6cbccbd5a0370d840ea4000f0267499febfdf00897d50e948aceb71d5d87'};
-// The released token worker is this source's build with the batched block download and the coin guard's call sites written
-// into the minified file. Built from source, it is the same code with other local names (esbuild's choice), pinned here.
-export const BUILT={'private-holder.worker.js':'ab05b6d7624a2fb1fdef7b48393f9b9b7dbb2be339b88cd2d05b4bea87747c84'};
 // The worker build settings of the 0.1.112–0.1.169 release recipe (the extension builds its Mordinals worker with them too).
 export const workerOptions={bundle:true,format:'iife',platform:'browser',target:'chrome120',minify:true,logLevel:'warning'};
 // Monero Market (31 Oct 2026; experimental): the market page and order book the wallets talk to, the XMR20 asset on Monero, and the
@@ -61,12 +58,10 @@ export async function buildEngine({out=dist,quiet=false}={}){
  const monero=dirname(require.resolve('monero-ts/package.json'));
  await copyFile(join(monero,'dist/monero.js'),join(out,'monero-0.11.16.js'));
  await copyFile(join(monero,'dist/monero.worker.js'),join(out,'monero-full-0.11.16.js'));
- const files={},differs=[],sameCode=[];
- for(const f of Object.keys(INSTALLED)){files[f]=sha(await readFile(join(out,f)));if(files[f]===INSTALLED[f])continue;
-  if(files[f]===BUILT[f]){sameCode.push(f);continue;}
-  differs.push(f);}
- await writeFile(join(out,'HASHES.json'),JSON.stringify({sameAsInstalled:differs.length===0,differs,sameCodeOtherNames:sameCode,files},null,1)+'\n');
- if(!quiet)console.log(differs.length?`Engine built in ${out}. These files differ from XMR20 Wallet 0.1.169: ${differs.join(', ')}`:`Engine built in ${out}. All ${Object.keys(files).length} files match XMR20 Wallet 0.1.169`+(sameCode.length?` (${sameCode.join(', ')}: the same code with other local names, see BUILT in build.mjs).`:' byte for byte.'));
+ const files={},differs=[];
+ for(const f of Object.keys(INSTALLED)){files[f]=sha(await readFile(join(out,f)));if(files[f]!==INSTALLED[f])differs.push(f);}
+ await writeFile(join(out,'HASHES.json'),JSON.stringify({sameAsInstalled:differs.length===0,differs,files},null,1)+'\n');
+ if(!quiet)console.log(differs.length?`Engine built in ${out}. These files differ from XMR20 Wallet 0.1.172: ${differs.join(', ')}`:`Engine built in ${out}. All ${Object.keys(files).length} files match XMR20 Wallet 0.1.172 byte for byte.`);
  return {files,differs};
 }
 if(process.argv[1]===import.meta.filename)await buildEngine();

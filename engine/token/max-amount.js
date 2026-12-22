@@ -27,3 +27,10 @@ export async function fillMaximum(input,load,{isCurrent=()=>input.isConnected,de
   input.value=inputAmount(raw,decimals);onFill(input.value);return true;
  }finally{input.removeEventListener('input',changed);}
 }
+// Splits a balance into what can be spent now, what a pending operation holds and what sits in Monero Market lots.
+export function splitSpendable(total,notes,{key='id',reserved=new Set()}={}){
+ let held=0n,lots=0n;
+ for(const n of notes||[]){if(n.spent)continue;const v=BigInt(n.amount||0);if(reserved.has(n[key]))held+=v;else if(n.anchored)lots+=v;}
+ const t=BigInt(total||0);if(held>t)held=t;if(lots>t-held)lots=t-held;
+ return {free:(t-held-lots).toString(),held:held.toString(),lots:lots.toString()};
+}
