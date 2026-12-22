@@ -69,9 +69,9 @@ const owner=Keypair.generate().publicKey,GENESIS=SOLANA_GENESIS;
 const raw=b=>({data:[b.toString('base64'),'base64'],lamports:2000000,owner:TOKEN_2022_PROGRAM_ID.toBase58(),executable:false,rentEpoch:0});
 const mintInfo=()=>{const b=Buffer.alloc(MintLayout.span);MintLayout.encode({mintAuthorityOption:0,mintAuthority:PublicKey.default,supply:1n,decimals:6,isInitialized:true,freezeAuthorityOption:0,freezeAuthority:PublicKey.default},b);return raw(b);};
 const holding=m=>{const b=Buffer.alloc(AccountLayout.span);AccountLayout.encode({mint:new PublicKey(m),owner,amount:7n,delegateOption:0,delegate:PublicKey.default,state:1,isNativeOption:0,isNative:0n,delegatedAmount:0n,closeAuthorityOption:0,closeAuthority:PublicKey.default},b);return raw(b);};
-function chain({node=()=>({genesis:GENESIS}),count=1}={}){
+function chain({node=()=>({genesis:GENESIS}),count=1,patch=()=>{}}={}){
  const tokens=Array.from({length:count},(_,i)=>({id:'11111111-1111-1111-1111-'+String(i+1).padStart(12,'0'),mint:Keypair.generate().publicKey.toBase58(),name:'Token',ticker:'TKN',moneroTxid:'ab'.repeat(32),solanaFinalized:true})),t=tokens[0];
- const accounts=new Map(tokens.flatMap(t=>[[t.mint,mintInfo()],[getAssociatedTokenAddressSync(new PublicKey(t.mint),owner,false,TOKEN_2022_PROGRAM_ID).toBase58(),holding(t.mint)]])),calls=[],sizes=[];
+ const accounts=new Map(tokens.flatMap(t=>[[t.mint,mintInfo()],[getAssociatedTokenAddressSync(new PublicKey(t.mint),owner,false,TOKEN_2022_PROGRAM_ID).toBase58(),holding(t.mint)]])),calls=[],sizes=[];patch(accounts);
  const fetcher=async(url,o)=>{
   if(!o.method)return Response.json({schema:'xmr20-launches-v1',solanaNetwork:'mainnet-beta',moneroNetwork:'mainnet',tokens});
   const body=JSON.parse(o.body),rpc=body.rpc??body;calls.push([url,rpc.method,!!body.action]);const n=node(url);
@@ -80,7 +80,7 @@ function chain({node=()=>({genesis:GENESIS}),count=1}={}){
   if(asked){sizes.push(asked);const status=n.answer?.(asked,sizes.length);if(status)return new Response('refused',{status});}
   return Response.json({jsonrpc:'2.0',id:rpc.id,result:rpc.method==='getGenesisHash'?n.genesis:{context:{slot:n.slot?.(sizes.length)??9},value:rpc.params[0].map(k=>accounts.get(k)??null)}});
  };
- return {t,tokens,calls,sizes,load:options=>loadSolanaHoldings(owner.toBase58(),{fetcher,catalogEndpoint:'https://catalog.test/'+Math.random(),...options})};
+ return {t,tokens,accounts,calls,sizes,load:options=>loadSolanaHoldings(owner.toBase58(),{fetcher,catalogEndpoint:'https://catalog.test/'+Math.random(),...options})};
 }
 test('token balances: the first node that answers as mainnet is used, plain JSON-RPC, each node checked for its network',async()=>{
  const c=chain({node:url=>url===PUBLIC_SOLANA_RPCS[0]?{down:true}:url===PUBLIC_SOLANA_RPCS[1]?{genesis:'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG'}:{genesis:GENESIS}});
@@ -134,4 +134,27 @@ test('SOL balance: a slow free node and a refusing one do not send the read to t
   return Response.json({jsonrpc:'2.0',id:rpc.id,result:{value:url===XMR20_SOLANA_READS?1:5}});}})};};
  const slow=reader(60,2000);assert.equal(await slow.read('11111111111111111111111111111111'),'5');assert.deepEqual(slow.calls,[...PUBLIC_SOLANA_RPCS]);
  const silent=reader(1500,30);assert.equal(await silent.read('11111111111111111111111111111111'),'1');assert.deepEqual(silent.calls,[...PUBLIC_SOLANA_RPCS,XMR20_SOLANA_READS]);
+});
+
+const memory=()=>{const values=new Map();return {values,getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};};
+test('a mint read before is remembered: later reads ask only for the token account and give the same balances',async()=>{
+ configureSolanaRpc(()=>null);const storage=memory(),options={endpoints:solanaReadEndpoints,storage};
+ const c=chain({count:31,node:()=>({genesis:GENESIS,answer:atMostTen})}),first=await c.load(options);assert.equal(c.sizes.length,11);
+ c.sizes.length=0;const second=await c.load(options);assert.deepEqual(c.sizes.toSorted((a,b)=>b-a),[10,10,10,1]);
+ const plain=r=>r.rows.map(({checkedAt,...row})=>row);assert.deepEqual(plain(second),plain(first));assert.equal(second.checked,31);assert.equal(second.complete,true);
+ c.sizes.length=0;await c.load({...options,now:()=>Date.now()+8*86400000});assert.equal(c.sizes.length,11,'proved again after a week');
+});
+test('new tokens join remembered ones; a mint that fails its checks is never remembered',async()=>{
+ const storage=memory(),options={endpoints:solanaReadEndpoints,storage},c=chain({count:4});await c.load(options);
+ const slot=[...storage.values.keys()][0],saved=JSON.parse(storage.values.get(slot));delete saved.mints[c.tokens[2].mint];storage.setItem(slot,JSON.stringify(saved));
+ c.sizes.length=0;assert.deepEqual((await c.load(options)).rows.map(r=>r.mint),c.tokens.map(t=>t.mint));assert.deepEqual(c.sizes,[6]);
+ const bad=chain({patch:accounts=>{for(const [k,v] of accounts)if(k!==undefined)accounts.set(k,{...v,owner:'11111111111111111111111111111111'});}}),empty=memory();
+ assert.equal((await bad.load({...options,storage:empty})).complete,false);assert.equal(empty.values.size,0);
+});
+test('a remembered mint does not weaken the balance checks, and damaged memory is ignored',async()=>{
+ const storage=memory(),options={endpoints:solanaReadEndpoints,storage},c=chain();await c.load(options);const slot=[...storage.values.keys()][0];
+ c.accounts.forEach((v,k)=>{if(k!==c.t.mint){const data=Buffer.from(v.data[0],'base64');Keypair.generate().publicKey.toBuffer().copy(data,32);c.accounts.set(k,raw(data));}});
+ const other=await c.load(options);assert.deepEqual(other.rows,[]);assert.equal(other.complete,false,"another wallet's account is refused");
+ for(const text of ['{','null','{"at":1}',JSON.stringify({at:Date.now()+1e9,mints:{}}),JSON.stringify({at:Date.now(),mints:{x:'other'}})]){
+  storage.setItem(slot,text);assert.equal((await chain().load(options)).rows.length,1);}
 });

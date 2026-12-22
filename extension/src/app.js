@@ -520,7 +520,7 @@ async function refresh({forcePrices=false,forceHoldings=false}={}){if(typeof pf=
   catch(error){if(current()){cache.pending=(cache.pending||[]).map(r=>({...r,stale:true}));cache.pendingStatus='delayed';}throw error;}
  }));
  for(const network of networks){const address=network==='monero'?a.xmr:a.sol;jobs.push(read(network==='solana'?'Solana tokens':network+' index',async signal=>{
-  try{const result=network==='solana'?await loadSolanaHoldings(address,{signal,endpoints:solanaReadEndpoints}):await loadWalletHoldings(address,{network,signal});if(current()){const rows=network==='solana'?solanaDisplayRows(cache.rows,result):result.rows;cacheWalletHoldings(address,{...result,rows},{network});cache.rows=replaceHoldingSource(cache.rows,rows.map(r=>({...r,network})),{network});cache.indexComplete={...cache.indexComplete,[network]:result.complete};if(!result.complete)throw Error('Index delayed');}}
+  try{const result=network==='solana'?await loadSolanaHoldings(address,{signal,endpoints:solanaReadEndpoints,storage:localStorage}):await loadWalletHoldings(address,{network,signal});if(current()){const rows=network==='solana'?solanaDisplayRows(cache.rows,result):result.rows;cacheWalletHoldings(address,{...result,rows},{network});cache.rows=replaceHoldingSource(cache.rows,rows.map(r=>({...r,network})),{network});cache.indexComplete={...cache.indexComplete,[network]:result.complete};if(!result.complete)throw Error('Index delayed');}}
   catch(error){if(current()){cache.rows=cache.rows.map(r=>r.network===network&&!isJointHolding(r)?{...r,stale:true}:r);cache.indexComplete={...cache.indexComplete,[network]:false};}throw error;}
   finally{if(current()){void bridgeUI.refreshAssets?.();void refreshPrices();}}
  }));}
