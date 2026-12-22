@@ -50,14 +50,22 @@ export function createCarrierBuilder({engine,rpc,fetch:f=globalThis.fetch,onProg
  // Quote: pick the input in the engine, then satisfy its decoy-sampling needs.
  async function quote({kind,wireLen,excludeKeyImages=[]}){if(!(Number.isInteger(wireLen)&&wireLen>0))throw Error('quote needs the exact record length (wireLen) from the engine plan');
   onProgress({phase:'carrier',text:'Reading the fee rate and output distribution from the Monero node…'});
-  const info=await json('get_info');const tip=info.height-1;
   // Pool awareness (fix from the restart cases): an output already spent by an UNCONFIRMED transaction in the daemon's pool
   // (for example this wallet's own carrier published by another installation, or before a restart) must not be chosen
   // again; the daemon would refuse the new carrier as a double spend. Key images spent in the pool are excluded here.
   // The three reads are independent and run together.
-  const [rate,dist,poolSpent]=await Promise.all([feeRate(),distribution(tip),poolSpentKeyImages()]);
-  // Coins that hold a Mordinal are never chosen (mordinal-coin-guard.js runs ahead of the worker bundle).
-  let r=engine.call({op:'carrierQuote',kind,wireLen,feeRate:rate,distribution:dist,exclude:[...new Set([...excludeKeyImages,...poolSpent,...(await __xmr20MordinalCoins(engine,other,'carrier'))()])]});let rounds=0;
+  // The counts are asked for up to the block the engine has read, not the node's newest: the engine refuses any other length, so
+  // a block that arrived since the last sync would stop the transfer. If a sync moves the engine meanwhile, the reads repeat.
+  let tip,rate,dist,poolSpent,r;
+  for(let attempt=0;;attempt++){
+   const node=(await json('get_info')).height-1,own=engine.call({op:'nativeStatus',exclude:[]}).tip;
+   if(node-own>30)throw Error('Your wallet is behind the newest block. Refresh Tokens, then try again.');
+   tip=Math.min(node,own);[rate,dist,poolSpent]=await Promise.all([feeRate(),distribution(tip),poolSpentKeyImages()]);
+   // Coins that hold a Mordinal are never chosen (mordinal-coin-guard.js runs ahead of the worker bundle).
+   const mordinalCoins=await __xmr20MordinalCoins(engine,other,'carrier');
+   try{r=engine.call({op:'carrierQuote',kind,wireLen,feeRate:rate,distribution:dist,exclude:[...new Set([...excludeKeyImages,...poolSpent,...mordinalCoins()])]});break;}
+   catch(e){if(attempt>=4||!/^(Distribution must cover|Daemon RingCT output count)/.test(String(e?.message)))throw e;await new Promise(go=>setTimeout(go,1000));}}
+  let rounds=0;
   while(!r.ready){if(++rounds>12)throw Error('Decoy selection did not converge');
    onProgress({phase:'carrier',text:`Sampling ring members for the carrier (round ${rounds}, ${r.need.length} outputs)…`});
    const got=await other('/get_outs',{outputs:r.need.map(index=>({amount:0,index})),get_txid:false});if(got.status!=='OK'||!Array.isArray(got.outs)||got.outs.length!==r.need.length)throw Error('Daemon get_outs failed: '+(got.status||'?'));

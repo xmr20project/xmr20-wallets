@@ -17,7 +17,7 @@ export const WXMR={
  program:new PublicKey('EzBkC8P5wxab9kwrtV5hRdynHAfB5w3UPcPXNgMseVA8'),
  mint:new PublicKey('WXMRyRZhsa19ety5erZhHg4N3xj3EVN92u94422teJp'),
  programData:new PublicKey('BN6jykVy93Zcc1syZifTPGRWWM49hXRSWxCeFgF6ZHGJ'),
- deployedSlot:468242348,decimals:12,
+ deployedSlot:484712274,decimals:12,
  // Minimums of the deployed program (wxmr-frontend core/constants.ts, mirroring the program): 0.1 XMR each way.
  minDeposit:100000000000n,minWithdrawal:100000000000n,cancelAfterSeconds:300};
 const DISC={createDepositAccount:[25,217,82,207,22,150,122,181],requestWithdrawal:[251,85,121,205,56,201,12,177],

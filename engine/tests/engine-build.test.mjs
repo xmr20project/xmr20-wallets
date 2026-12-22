@@ -1,6 +1,5 @@
-// The engine build reproduces the files installed in XMR20 Wallet 0.1.169 (both token workers, the holder engine, the parameter
-// manifest, the Monero worker and the Monero library), so this source is what that wallet runs. The token worker is the same
-// code with other local names; build.mjs pins that build (BUILT).
+// The engine build reproduces the files installed in XMR20 Wallet 0.1.172 (both token workers, the holder engine, the parameter
+// manifest, the Monero worker and the Monero library), so this source is what that wallet runs.
 import test from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';
 import {buildEngine,INSTALLED} from '../build.mjs';
 test('engine build is byte-identical to the installed wallet',{timeout:120000},async()=>{

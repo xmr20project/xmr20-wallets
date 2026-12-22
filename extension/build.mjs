@@ -76,18 +76,16 @@ export async function buildExtension({out=join(here,'dist'),quiet=false}={}){
  for(const f of Object.keys(engine.files))await copyFile(join(tmp,f),join(out,'vendor',f));await rm(tmp,{recursive:true,force:true});
  await esbuild().build({...workerOptions,plugins:[dependencySets],entryPoints:[join(here,'src/mordinals/mordinals.worker.js')],outfile:join(out,'vendor/mordinals.worker.js')});
  await copyFile(join(engineDir,'holder-wasm/mordinals.wasm'),join(out,'vendor/mordinals.wasm'));
- // Compare with the release. A few files are the same code as released but not the same bytes (README.md, "Reproducing
- // the release"); their source-build hashes are pinned in release.json. Anything else that differs fails the build.
+ // Every file must be byte-identical to the release (release.json).
  const release=JSON.parse(await readFile(join(here,'release.json'),'utf8')),files=await hashes(out);
- const same=[],sameCode=[],differs=[];
+ const same=[],differs=[];
  for(const name of new Set([...Object.keys(release.files),...Object.keys(files)])){
-  if(files[name]===release.files[name])same.push(name);else if(files[name]&&files[name]===release.sourceBuild[name])sameCode.push(name);else differs.push(name);}
+  if(files[name]===release.files[name])same.push(name);else differs.push(name);}
  if(!quiet){
   console.log(`XMR20 Wallet ${release.version} built in ${out}: ${same.length} of ${Object.keys(release.files).length} files identical to the release.`);
-  if(sameCode.length)console.log(`Same code as released, not the same bytes (README.md): ${sameCode.join(', ')}.`);
   if(differs.length)console.error(`Unexpected: ${differs.join(', ')}.`);}
  if(differs.length)process.exitCode=1;
- return {version:release.version,files,same,sameCode,differs};
+ return {version:release.version,files,same,differs};
 }
 if(process.argv[1]===import.meta.filename){
  const i=process.argv.indexOf('--out');await buildExtension({out:i>0?resolve(process.argv[i+1]):undefined});

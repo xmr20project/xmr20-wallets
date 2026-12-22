@@ -17,6 +17,7 @@ dialog:has(.pf-screen) .modal-body{padding-bottom:4px}
 .pf-tile small{font-size:9.5px;color:#7f776f;line-height:1.4}
 .pf-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:2px 0 12px}
 .pf-actions.three{grid-template-columns:repeat(3,1fr)}
+.pf-hero+.pf-actions{margin-top:16px}
 .pf-act{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-height:70px;border-radius:14px;border:1px solid #282420;background:linear-gradient(145deg,#23211e,#191817);color:#e9dfd4;font-size:10.5px;font-weight:600;padding:8px 4px;text-align:center;line-height:1.2}
 .pf-act svg{width:20px;height:20px;color:var(--orange)}
 .pf-act:hover{border-color:#3d342b}

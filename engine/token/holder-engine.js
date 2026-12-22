@@ -1,3 +1,4 @@
+import {packFeed,PACKS,PACK_NODE} from './block-packs.js';
 // Holder engine host: loads the wasm module built from holder-wasm/ (no
 // wasm-bindgen; JSON over a C ABI) and replays the PUBLIC chain from a Monero
 // daemon's JSON-RPC into it. Environment-agnostic (worker or Node tests): the
@@ -115,7 +116,11 @@ export function createChainScanner(engine,{rpc,fetch:fetchOnce=globalThis.fetch,
    if(h!==null&&h>=nativeFirst-1&&h<=top){try{engine.call({op:'nativeRestore',state:nat.state,...(h<top?{rollbackTo:h,rctOutputs:await rctThrough(h)}:{})});nativeNext=h+1;nativeResumed=true;for(const [k,v] of nat.hashes)if(k<=h)remember(k,v);}catch{nativeResumed=false;}}}
   // A refused native restore changes nothing (the engine validates all of it first), so the fresh start follows directly.
   if(!nativeResumed)await startNative();
+  // A second wallet in the same browser: the token list saved here is reported like a downloaded one, and is first brought up to
+  // date from the published list when this wallet's own block reading is still long.
+  if(poolNext>base&&tip-(poolNext-1)<=ledgerGap)onProgress({phase:'pool-ready',height:poolNext-1,saved:true});
   if(ledger&&!ledgerOff&&tip-(poolNext-1)>ledgerGap){try{await bootstrapPool(tip);}catch(e){ledgerState={source:'chain',ledgerError:String(e.message||e).slice(0,200)};}}
+  else if(ledger&&!ledgerOff&&tip-(poolNext-1)>10&&tip-(nativeNext-1)>ledgerGap){try{await bootstrapPool(tip);}catch{ledgerOff=true;return resume(progress,tip);}}
   lastSave.height=Math.min(poolNext,nativeNext)-1;ready=true;
  }
  function progressNow(){
@@ -139,7 +144,7 @@ export function createChainScanner(engine,{rpc,fetch:fetchOnce=globalThis.fetch,
   // ~7 minutes for 1,400 mainnet blocks through the tunnel). Blocks are still applied strictly in height order with the same checks.
   const STREAMS=Math.max(1,Math.min(64,Number(lookahead)||32)),LOOKAHEAD=(STREAMS>1?Math.max(STREAMS,48):1),ahead=new Map();
   // The transactions of several blocks are asked for in one request; the engine is given the same blocks and transactions.
-  const fetchBlock=(()=>{const remote=/^https:/i.test(String(rpc));
+  const readBlock=(()=>{const remote=/^https:/i.test(String(rpc));
    // One request every 1000/rate ms to an https node. Busy answers slow the pace by a quarter (at most once a second, never
    // below 17 a second); each quiet second brings back one request a second.
    const pace=()=>{if(!remote)return null;const now=Date.now();if(load.n!==load.seen){load.seen=load.n;load.quiet=now;if(now-load.cut>=1000){load.rate=Math.max(17,load.rate*0.75);load.cut=now;}}else if(load.rate<34&&now-load.quiet>=1000&&now-load.up>=1000){load.rate=Math.min(34,load.rate+1);load.up=now;}load.slot=Math.max(load.slot,now)+1000/load.rate;const wait=load.slot-1000/load.rate-now;return wait>1?new Promise(done=>setTimeout(done,wait)):null;};
@@ -156,6 +161,8 @@ export function createChainScanner(engine,{rpc,fetch:fetchOnce=globalThis.fetch,
    const pump=()=>{if(timer){clearTimeout(timer);timer=null;}while(busy<5&&queue.length&&(queued>=load.group||coming===0||Date.now()-queue[0].at>=120)){const part=[];let count=0;while(queue.length&&(!count||count+queue[0].ids.length<=load.group)){const q=queue.shift();part.push(q);count+=q.ids.length;}queued-=count;busy++;(async()=>{await pace();return new Map((await groupTxs(part.flatMap(q=>q.ids))).map(tx=>[tx.tx_hash,tx]));})().then(by=>{for(const q of part)q.resolve(by);},error=>{for(const q of part)q.reject(error);}).finally(()=>{busy--;pump();});}if(queue.length&&busy<5)timer=setTimeout(pump,Math.max(1,120-(Date.now()-queue[0].at)));};
    const txsOf=(h,ids)=>new Promise((resolve,reject)=>{if(stop&&h>stop.h)return reject(stop.error);queue.push({h,ids,resolve,reject,at:Date.now()});queued+=ids.length;pump();});
    return async h=>{try{let blk;coming++;try{blk=await gate(h,()=>json("get_block",{height:h}));}finally{coming--;if(queue.length)pump();}const ids=blk.tx_hashes||[];let list=[];if(ids.length){const byHash=await txsOf(h,ids);list=ids.map(id=>{const tx=byHash.get(id);if(!tx||!(tx.pruned_as_hex||tx.as_hex))throw Error("Transaction missing from daemon reply");return{txid:id,...txInput(tx)};});}return{b:blk,txs:list};}catch(error){halt(h,error);throw error;}};})();
+  // Deep blocks come 100 at a time from the pack service of the xmr20.org node; any other node is read block by block.
+  const fetchBlock=String(rpc).startsWith(PACK_NODE)?packFeed(readBlock,{packs:PACKS,tip}):readBlock;
   const from=Math.min(poolNext,nativeNext);let moved=0;
   for(let height=from;height<=tip;height++){
    for(let h=height;h<=Math.min(tip,height+LOOKAHEAD-1);h++)if(!ahead.has(h)){const p=fetchBlock(h);p.catch(()=>{});ahead.set(h,p);}
