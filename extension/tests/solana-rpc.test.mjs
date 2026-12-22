@@ -69,16 +69,18 @@ const owner=Keypair.generate().publicKey,GENESIS=SOLANA_GENESIS;
 const raw=b=>({data:[b.toString('base64'),'base64'],lamports:2000000,owner:TOKEN_2022_PROGRAM_ID.toBase58(),executable:false,rentEpoch:0});
 const mintInfo=()=>{const b=Buffer.alloc(MintLayout.span);MintLayout.encode({mintAuthorityOption:0,mintAuthority:PublicKey.default,supply:1n,decimals:6,isInitialized:true,freezeAuthorityOption:0,freezeAuthority:PublicKey.default},b);return raw(b);};
 const holding=m=>{const b=Buffer.alloc(AccountLayout.span);AccountLayout.encode({mint:new PublicKey(m),owner,amount:7n,delegateOption:0,delegate:PublicKey.default,state:1,isNativeOption:0,isNative:0n,delegatedAmount:0n,closeAuthorityOption:0,closeAuthority:PublicKey.default},b);return raw(b);};
-function chain({node=()=>({genesis:GENESIS})}={}){
- const t={id:'11111111-1111-1111-1111-000000000001',mint:Keypair.generate().publicKey.toBase58(),name:'Token',ticker:'TKN',moneroTxid:'ab'.repeat(32),solanaFinalized:true};
- const accounts=new Map([[t.mint,mintInfo()],[getAssociatedTokenAddressSync(new PublicKey(t.mint),owner,false,TOKEN_2022_PROGRAM_ID).toBase58(),holding(t.mint)]]),calls=[];
+function chain({node=()=>({genesis:GENESIS}),count=1}={}){
+ const tokens=Array.from({length:count},(_,i)=>({id:'11111111-1111-1111-1111-'+String(i+1).padStart(12,'0'),mint:Keypair.generate().publicKey.toBase58(),name:'Token',ticker:'TKN',moneroTxid:'ab'.repeat(32),solanaFinalized:true})),t=tokens[0];
+ const accounts=new Map(tokens.flatMap(t=>[[t.mint,mintInfo()],[getAssociatedTokenAddressSync(new PublicKey(t.mint),owner,false,TOKEN_2022_PROGRAM_ID).toBase58(),holding(t.mint)]])),calls=[],sizes=[];
  const fetcher=async(url,o)=>{
-  if(!o.method)return Response.json({schema:'xmr20-launches-v1',solanaNetwork:'mainnet-beta',moneroNetwork:'mainnet',tokens:[t]});
+  if(!o.method)return Response.json({schema:'xmr20-launches-v1',solanaNetwork:'mainnet-beta',moneroNetwork:'mainnet',tokens});
   const body=JSON.parse(o.body),rpc=body.rpc??body;calls.push([url,rpc.method,!!body.action]);const n=node(url);
   if(n.down)return new Response('down',{status:503});
-  return Response.json({jsonrpc:'2.0',id:rpc.id,result:rpc.method==='getGenesisHash'?n.genesis:{context:{slot:9},value:rpc.params[0].map(k=>accounts.get(k)??null)}});
+  const asked=rpc.method==='getMultipleAccounts'?rpc.params[0].length:0;
+  if(asked){sizes.push(asked);const status=n.answer?.(asked,sizes.length);if(status)return new Response('refused',{status});}
+  return Response.json({jsonrpc:'2.0',id:rpc.id,result:rpc.method==='getGenesisHash'?n.genesis:{context:{slot:n.slot?.(sizes.length)??9},value:rpc.params[0].map(k=>accounts.get(k)??null)}});
  };
- return {t,calls,load:options=>loadSolanaHoldings(owner.toBase58(),{fetcher,catalogEndpoint:'https://catalog.test/'+Math.random(),...options})};
+ return {t,tokens,calls,sizes,load:options=>loadSolanaHoldings(owner.toBase58(),{fetcher,catalogEndpoint:'https://catalog.test/'+Math.random(),...options})};
 }
 test('token balances: the first node that answers as mainnet is used, plain JSON-RPC, each node checked for its network',async()=>{
  const c=chain({node:url=>url===PUBLIC_SOLANA_RPCS[0]?{down:true}:url===PUBLIC_SOLANA_RPCS[1]?{genesis:'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG'}:{genesis:GENESIS}});
@@ -93,4 +95,43 @@ test('token balances with an own node use it alone, and a failing own node is re
 });
 test('the single endpoint option keeps its old meaning (the website passes its read route this way)',async()=>{
  const c=chain();const r=await c.load({endpoint:'xmr20-chain-read'});assert.equal(r.rows.length,1);assert.ok(c.calls.every(x=>x[0]==='xmr20-chain-read'&&x[2]),'always the walletRpc envelope');
+});
+
+// The free publicnode answers at most 10 accounts per call (checked 22 December 2026: 11 gives HTTP 403).
+const atMostTen=asked=>asked>10?403:0;
+test('the free node is asked for at most 10 accounts per call, and then nothing goes to the xmr20.org service',async()=>{
+ configureSolanaRpc(()=>null);
+ const c=chain({count:31,node:()=>({genesis:GENESIS,answer:atMostTen})}),r=await c.load({endpoints:solanaReadEndpoints});
+ assert.equal(r.complete,true);assert.deepEqual(r.rows.map(x=>x.mint),c.tokens.map(t=>t.mint),'catalog order');
+ assert.equal(c.sizes.length,11);assert.ok(c.sizes.every(n=>n<=10&&n%3===0),'a mint and its two token accounts stay in one call');
+ assert.ok(c.calls.every(x=>x[0]===PUBLIC_SOLANA_RPCS[0]));
+});
+test('the reported slot is the lowest one of all calls',async()=>{
+ const c=chain({count:9,node:()=>({genesis:GENESIS,slot:n=>n===2?700:900})}),r=await c.load({endpoints:solanaReadEndpoints});assert.equal(r.slot,700);
+});
+test('one failed small call is asked again; a node that keeps failing gives way to the next one',async()=>{
+ const once=chain({count:9,node:()=>({genesis:GENESIS,answer:(_,n)=>n===2?429:0})});
+ assert.equal((await once.load({endpoints:solanaReadEndpoints})).rows.length,9);assert.ok(once.calls.every(x=>x[0]===PUBLIC_SOLANA_RPCS[0]));assert.equal(once.sizes.length,4);
+ const always=chain({count:40,node:url=>url===XMR20_SOLANA_READS?{genesis:GENESIS}:{genesis:GENESIS,answer:()=>429}});
+ assert.equal((await always.load({endpoints:solanaReadEndpoints})).rows.length,40);
+ assert.deepEqual(always.sizes.slice(-2),[90,30],'the xmr20.org service keeps its large calls');
+ assert.ok(always.calls.filter(x=>x[0]===PUBLIC_SOLANA_RPCS[0]).length<=13,'a failing node is not asked for the rest');
+});
+test('an own node gets large calls; if it refuses them it gets small ones, at once from then on',async()=>{
+ configureSolanaRpc(()=>OWN);
+ const large=chain({count:40});await large.load({endpoints:solanaReadEndpoints});assert.deepEqual(large.sizes,[90,30]);
+ const small=chain({count:40,node:()=>({genesis:GENESIS,answer:atMostTen})});
+ assert.equal((await small.load({endpoints:solanaReadEndpoints})).rows.length,40);assert.ok(small.calls.every(x=>x[0]===OWN));
+ small.sizes.length=0;await small.load({endpoints:solanaReadEndpoints});assert.equal(small.sizes.length,14);assert.ok(small.sizes.every(n=>n<=10));
+ const busy=chain({count:40,node:()=>({genesis:GENESIS,answer:()=>503})});await assert.rejects(busy.load({endpoints:solanaReadEndpoints}));assert.ok(busy.sizes.every(n=>n>10),'an outage is not taken for a refusal');
+ configureSolanaRpc(()=>null);
+});
+test('SOL balance: a slow free node and a refusing one do not send the read to the xmr20.org service; silence does',async()=>{
+ configureSolanaRpc(()=>null);
+ const reader=(delay,serviceMs)=>{const calls=[];return {calls,read:createPublicBalanceReader({endpoints:solanaReadEndpoints,hedgeMs:1,serviceMs,fetcher:async(url,o)=>{
+  calls.push(url);if(url===PUBLIC_SOLANA_RPCS[1])return new Response('forbidden',{status:403});
+  const body=JSON.parse(o.body),rpc=body.rpc??body;if(url===PUBLIC_SOLANA_RPCS[0])await new Promise(r=>setTimeout(r,delay));
+  return Response.json({jsonrpc:'2.0',id:rpc.id,result:{value:url===XMR20_SOLANA_READS?1:5}});}})};};
+ const slow=reader(60,2000);assert.equal(await slow.read('11111111111111111111111111111111'),'5');assert.deepEqual(slow.calls,[...PUBLIC_SOLANA_RPCS]);
+ const silent=reader(1500,30);assert.equal(await silent.read('11111111111111111111111111111111'),'1');assert.deepEqual(silent.calls,[...PUBLIC_SOLANA_RPCS,XMR20_SOLANA_READS]);
 });

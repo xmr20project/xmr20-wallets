@@ -1,8 +1,8 @@
 {
- "version": "0.1.172",
+ "version": "0.1.173",
  "files": {
   "THIRD-PARTY-NOTICES.txt": "b7eead03bc5364519d7f6b5d45418296aa2c32f665f86c0c09f069c8577cda41",
-  "app.js": "79a644c3f8cae6ac37e1f5160eb727bc30a1928e4649f708b59fd1d14ea596fa",
+  "app.js": "3301839fa96a6f269a36d75090bd8c268b7d67b4ea42d17a7ff14a4a4f9e2d5d",
   "approval.html": "7f31f2f900a2b35082dec6d213b38c6f066a5db136b6d3683e3c383e466eee40",
   "approval.js": "a79f1f84c7c202ecd4719e53a90684da170f6a7867e8480193f7a2713d1d2b0b",
   "background.js": "ae02071c31115c7ad7ab5460ee10ed6341fe054ce8cbbb565e8a2dcc3e4bf459",
@@ -12,7 +12,7 @@
   "icons/tokens/covert.png": "1de3604a8c4b2ce443a02e3f37ffded04c34de76ee6e472904ff2b0b591f83c2",
   "icons/tokens/xmr20.png": "c01cfd685926a4b017707bab7ee5322098169ec0bee8de569bc52e6b948594d8",
   "inscriptions/site-shell.css": "579a17028b03756977cf81c63f8dcd8be3d87f729432c084cf1d36a7f67bbd37",
-  "manifest.json": "bbd4eaf3e6e60209f32cb7863c3e2f05a34a40fc0767ba9711a82b84b1a1ac7c",
+  "manifest.json": "c5a322628b33a5301b0793b0b994b9e7e6c86d264e61e4c3ba583240284689f7",
   "market-entry.css": "6781757c7a3ba52754f619c5f826d3a06e8c3151400f05cf02b2a743433028c8",
   "market-entry.js": "4bc8f27750da6f5c0310ea3e56461ddfa4afb9e975112c3e63bafcda7888354d",
   "market-runner.html": "6621f5becc98f2e21538916896c48686da64206798d2aef26373fa8a577aec0b",

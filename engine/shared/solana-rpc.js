@@ -28,6 +28,9 @@ const custom=()=>normalizeSolanaRpc(chosen());
 export function solanaReadEndpoints(){const own=custom();return own?[own]:[...PUBLIC_SOLANA_RPCS,XMR20_SOLANA_READS];}
 // Building and sending transactions: the person's own node, or the first public node.
 export function solanaSendEndpoint(){return custom()||PUBLIC_SOLANA_RPCS[0];}
+// How many accounts one getMultipleAccounts call asks for. The free publicnode answers at most 10 and refuses a larger call.
+export const FREE_NODE_ACCOUNTS=10,FULL_CALL_ACCOUNTS=90;
+export const accountsPerCall=endpoint=>endpoint===PUBLIC_SOLANA_RPCS[0]?FREE_NODE_ACCOUNTS:FULL_CALL_ACCOUNTS;
 // The xmr20.org read service takes JSON-RPC inside {action:'walletRpc',rpc}; every other node takes it as it is.
 export const solanaRpcBody=(endpoint,rpc)=>endpoint===XMR20_SOLANA_READS?{action:'walletRpc',rpc}:rpc;
 
