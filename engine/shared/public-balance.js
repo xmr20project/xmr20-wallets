@@ -9,19 +9,21 @@ export function saveSolBalance(owner,raw,{storage=globalThis.localStorage,now=Da
 }
 const HELIUS_WALLET='https://xmr20.org/api/wallet';
 // `endpoints`: a list of nodes tried in order (a second one starts if the first is slow), or a function that gives the list
-// for each read (the extension popup passes the Solana node chosen in Settings).
-export function createPublicBalanceReader({fetcher=globalThis.fetch,endpoints=[HELIUS_WALLET],timeoutMs=4500,hedgeMs=350}={}){
+// for each read (the extension popup passes the Solana node chosen in Settings). When the list has other nodes, the xmr20.org
+// service is asked only after they all failed, or gave no answer for `serviceMs`.
+export function createPublicBalanceReader({fetcher=globalThis.fetch,endpoints=[HELIUS_WALLET],timeoutMs=4500,hedgeMs=350,serviceMs=2500}={}){
  const pending=new Map();
  return function read(owner){
   if(!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(owner))return Promise.reject(Error('Invalid Solana address'));
   if(pending.has(owner))return pending.get(owner);
   const list=typeof endpoints==='function'?endpoints():endpoints;
   const task=new Promise((resolve,reject)=>{
-   const controller=new AbortController();let done=false,started=0,failed=0,hedge;
-   const finish=(error,value)=>{if(done)return;done=true;clearTimeout(deadline);clearTimeout(hedge);controller.abort();error?reject(error):resolve(value);};
+   const controller=new AbortController();let done=false,started=0,failed=0,hedge,service;
+   const finish=(error,value)=>{if(done)return;done=true;clearTimeout(deadline);clearTimeout(hedge);clearTimeout(service);controller.abort();error?reject(error):resolve(value);};
    const deadline=setTimeout(()=>finish(Error('SOL balance is taking longer than expected.')),timeoutMs);
-   async function attempt(){
-    if(done||started>=list.length)return;const endpoint=list[started++],id=crypto.randomUUID();
+   const heldBack=()=>started>0&&failed<started&&list[started]===HELIUS_WALLET;
+   async function attempt(late=false){
+    if(done||started>=list.length||!late&&heldBack())return;const endpoint=list[started++],id=crypto.randomUUID();
     try{
      const rpc={jsonrpc:'2.0',id,method:'getBalance',params:[owner,{commitment:'finalized'}]};
      const response=await fetcher(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(endpoint===HELIUS_WALLET?{action:'walletRpc',rpc}:rpc),credentials:'omit',redirect:'error',cache:'no-store',signal:controller.signal});
@@ -32,6 +34,7 @@ export function createPublicBalanceReader({fetcher=globalThis.fetch,endpoints=[H
    }
    if(!Array.isArray(list)||!list.length){finish(Error('No balance service configured'));return;}
    void attempt();hedge=setTimeout(()=>void attempt(),hedgeMs);
+   if(list.length>1)service=setTimeout(()=>{if(list[started]===HELIUS_WALLET)void attempt(true);},serviceMs);
   }).finally(()=>{if(pending.get(owner)===task)pending.delete(owner);});
   pending.set(owner,task);return task;
  };

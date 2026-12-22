@@ -5,14 +5,19 @@ import {Buffer} from 'buffer';
 import {PublicKey} from '@solana/web3.js';
 import {TOKEN_PROGRAM_ID,TOKEN_2022_PROGRAM_ID,unpackMint,unpackAccount,getAssociatedTokenAddressSync} from '@solana/spl-token';
 import {sharedCatalog,TOKEN_CATALOG_URL} from './catalog-cache.js';
-import {solanaRpcBody} from './solana-rpc.js';
+import {solanaRpcBody,accountsPerCall,FREE_NODE_ACCOUNTS,XMR20_SOLANA_READS} from './solana-rpc.js';
 const GENESIS='5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d';
 const ENDPOINT='https://xmr20.org/api/wallet';
 const CATALOG=TOKEN_CATALOG_URL;
 // The fixed wallet service enforces mainnet. Re-prove its network identity every
 // ten minutes instead of on every 15-second refresh.
 const GENESIS_RECHECK_MS=600000,genesisChecked=new WeakMap();
-async function concurrently(items,limit,fn){const out=new Array(items.length);let next=0;await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(next<items.length){const i=next++;out[i]=await fn(items[i],i);}}));return out;}
+// Nodes that refused a full-size account read, so later reads start with small calls. Kept per fetcher, like the network check.
+const smallCallNodes=new WeakMap(),RETRY_MS=400;
+const pause=(ms,signal)=>new Promise((resolve,reject)=>{
+ const timer=setTimeout(resolve,ms);signal.addEventListener('abort',()=>{clearTimeout(timer);reject(signal.reason);},{once:true});
+});
+async function concurrently(items,limit,fn){const out=new Array(items.length);let next=0;await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(next<items.length){const i=next++;try{out[i]=await fn(items[i],i);}catch(error){next=items.length;throw error;}}}));return out;}
 const need=(v,m)=>{if(!v)throw Error(m);};
 const mintAddress=v=>{try{return typeof v==='string'&&new PublicKey(v).toBase58()===v;}catch{return false;}};
 const uuid=v=>typeof v==='string'&&/^[a-f0-9-]{36}$/.test(v);
@@ -67,14 +72,17 @@ async function loadFrom(owner,{fetcher,signal,now,endpoint,catalogEndpoint,wrap,
  const scope=signal?AbortSignal.any([signal,AbortSignal.timeout(timeoutMs)]):AbortSignal.timeout(timeoutMs);
  async function json(url,options={}){
   scope.throwIfAborted();const response=await fetcher(url,{...options,credentials:'omit',redirect:'error',cache:'no-store',signal:scope});
-  need(response.ok,'Solana balances unavailable.');const text=await response.text();need(text.length<=4_000_000,'Solana balance response too large.');scope.throwIfAborted();return JSON.parse(text);
+  // A node that turns a call down answers 400, 403 or 413; `refused` lets the caller try a smaller one.
+  if(!response.ok)throw Object.assign(Error('Solana balances unavailable.'),{refused:[400,403,413].includes(response.status)});
+  const text=await response.text();need(text.length<=4_000_000,'Solana balance response too large.');scope.throwIfAborted();return JSON.parse(text);
  }
  async function rpc(method,params){
   // Reads only. Whichever node answers, its network is checked (genesis hash) before its balances are used.
   need(['getGenesisHash','getMultipleAccounts'].includes(method),'Public balance reads only.');
   const id=crypto.randomUUID(),call={jsonrpc:'2.0',id,method,params};
   const value=await json(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(wrap?{action:'walletRpc',rpc:call}:solanaRpcBody(endpoint,call))});
-  need(value.jsonrpc==='2.0'&&value.id===id&&!value.error&&Object.hasOwn(value,'result'),'Helius balance read unavailable.');return value.result;
+  if(value?.error)throw Object.assign(Error('Solana balance read unavailable.'),{refused:true});
+  need(value?.jsonrpc==='2.0'&&value.id===id&&Object.hasOwn(value,'result'),'Solana balance read unavailable.');return value.result;
  }
  const checkedAt=genesisChecked.get(fetcher)?.get(endpoint),genesisKnown=Number.isFinite(checkedAt)&&now()-checkedAt<GENESIS_RECHECK_MS;
  const [catalog,genesis]=await Promise.all([sharedCatalog(fetcher,catalogEndpoint).load({signal:scope}),genesisKnown?GENESIS:rpc('getGenesisHash',[])]);
@@ -83,16 +91,33 @@ async function loadFrom(owner,{fetcher,signal,now,endpoint,catalogEndpoint,wrap,
  need(catalog?.schema==='xmr20-launches-v1'&&catalog.solanaNetwork==='mainnet-beta'&&catalog.moneroNetwork==='mainnet'&&Array.isArray(catalog.tokens)&&catalog.tokens.length<=10000,'Token catalog unavailable.');
  const tokens=catalogHoldings(catalog.tokens);
  need(new Set(tokens.map(t=>t.mint)).size===tokens.length&&new Set(tokens.map(t=>t.id??t.mint)).size===tokens.length,'Duplicate token identity.');
- // Bounded batches avoid one RPC per token and work through the existing
- // Helius allowlist. Each mint and its two possible ATAs share one slot. Up to
- // three batches travel at once; rows keep catalog order.
- const batches=[];for(let start=0;start<tokens.length;start+=30)batches.push(tokens.slice(start,start+30));
- const replies=await concurrently(batches,3,async batch=>{
+ // Each mint and its two possible token accounts are read in one call, so they share one slot. A call holds 30 tokens, or 3
+ // on a node that takes only 10 accounts per call; rows keep catalog order.
+ const readBatch=async batch=>{
   const keys=batch.flatMap(t=>{const mint=new PublicKey(t.mint);return [mint,getAssociatedTokenAddressSync(mint,sender,false,TOKEN_PROGRAM_ID),getAssociatedTokenAddressSync(mint,sender,false,TOKEN_2022_PROGRAM_ID)];});
   const reply=await rpc('getMultipleAccounts',[keys.map(k=>k.toBase58()),{encoding:'base64',commitment:'finalized'}]);
   need(Number.isSafeInteger(reply?.context?.slot)&&reply.context.slot>0&&Array.isArray(reply.value)&&reply.value.length===keys.length,'Incomplete Solana balances.');
   return {batch,keys,reply};
- });
+ };
+ // There are many small calls, so one that fails is asked once more before the whole read is given up.
+ const readSmall=async batch=>{
+  try{return await readBatch(batch);}catch(error){if(scope.aborted)throw error;await pause(RETRY_MS,scope);return readBatch(batch);}
+ };
+ const inBatches=(accounts,atOnce,read)=>{
+  const size=Math.floor(accounts/3),batches=[];
+  for(let start=0;start<tokens.length;start+=size)batches.push(tokens.slice(start,start+size));
+  return concurrently(batches,atOnce,read);
+ };
+ const smallCalls=()=>inBatches(FREE_NODE_ACCOUNTS,6,readSmall);
+ const knownSmall=smallCallNodes.get(fetcher)?.has(endpoint);
+ let replies;
+ if(!wrap&&(knownSmall||accountsPerCall(endpoint)===FREE_NODE_ACCOUNTS))replies=await smallCalls();
+ else try{replies=await inBatches(accountsPerCall(endpoint),3,readBatch);}
+ catch(error){
+  if(wrap||endpoint===XMR20_SOLANA_READS||!error.refused||scope.aborted)throw error;
+  replies=await smallCalls();
+  if(!smallCallNodes.has(fetcher))smallCallNodes.set(fetcher,new Set());smallCallNodes.get(fetcher).add(endpoint);
+ }
  const rows=[];let checked=0,minSlot=Infinity,partial=false;
  for(const {batch,keys,reply} of replies){
   minSlot=Math.min(minSlot,reply.context.slot);
