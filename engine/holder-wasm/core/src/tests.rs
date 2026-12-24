@@ -379,3 +379,24 @@ fn fragment_duplicates_are_not_stored_and_pending_counts_stay_exact() {
     assert_eq!(fresh.summary()["state"]["root"], w.pool.summary()["state"]["root"]);
     assert_eq!(fresh.summary()["pendingParts"], w.pool.summary()["pendingParts"]);
 }
+
+#[test]
+fn a_token_id_outside_the_field_is_a_malformed_record() {
+    // 0xff x 32 is not a field element. The token id is read without a panic, and a record that carries it is refused
+    // with the answer of any malformed record.
+    let outside = [0xffu8; 32];
+    assert_eq!(crate::asset_from_bytes(&outside).unwrap_err().to_string(), "Malformed record");
+    let largest = (decaf377::Fq::from(0u64) - decaf377::Fq::from(1u64)).to_bytes();
+    assert_eq!(crate::asset_from_bytes(&largest).unwrap().to_bytes(), largest);
+    assert_eq!(crate::asset_from_bytes(&[0u8; 32]).unwrap().to_bytes(), [0u8; 32]);
+    for magic in [crate::public::MAGIC_TRANSFER, crate::public::MAGIC_BURN] {
+        let mut record = magic.to_vec();
+        record.extend(outside);
+        record.extend([1u8; 40]);
+        let answer = std::panic::catch_unwind(|| match &record[..4] {
+            m if m == crate::public::MAGIC_TRANSFER => crate::public::Transfer::decode(&record).map(|_| ()),
+            _ => crate::public::Burn::decode(&record).map(|_| ()),
+        });
+        assert_eq!(answer.expect("no panic").unwrap_err().to_string(), "Malformed record");
+    }
+}

@@ -73,7 +73,10 @@ pub fn value(a: asset::Id, n: u64) -> Value {
 }
 pub fn asset_from_bytes(b: &[u8]) -> Result<asset::Id> {
     let arr: [u8; 32] = b.try_into().map_err(|_| anyhow::anyhow!("Asset id size"))?;
-    asset::Id::try_from(arr).map_err(|_| anyhow::anyhow!("Asset id encoding"))
+    // 32 bytes that are not a field element are a malformed record. `asset::Id::try_from` panics on them
+    // (penumbra-sdk-asset 2.1.1), which a WebAssembly reader cannot catch, so the check is made here, with the
+    // answer a reader gives for any malformed record.
+    Ok(asset::Id(decaf377::Fq::from_bytes_checked(&arr).map_err(|_| anyhow::anyhow!("Malformed record"))?))
 }
 pub fn asset_for_mint(mint: &str) -> Result<asset::Id> {
     let denom: String = format!("uxmr20private{}", mint.to_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>());
