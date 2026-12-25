@@ -65,7 +65,7 @@ impl W {
         let mut pool = Pool::new(domain);
         pool.market_from = Some(0);
         pool.address_moves = Some(address::Activation { from: 0, net: MAINNET });
-        pool.trades = Some(address::Activation { from: 0, net: MAINNET });
+        pool.trades = Some(trade::Activation { from: 0, net: MAINNET, tie_from: None });
         pool.open = Some(open::Activation { from, net: MAINNET, inscriptions });
         Self { pool, vks, domain, issuer, height: 10, salt: 0 }
     }

@@ -160,7 +160,11 @@ pub struct Pool {
     /// never (fails closed exactly like a reader without the XW1 rules).
     pub address_moves: Option<address::Activation>,
     /// SIGN TO TRADE: first height at which XT1 applies (`trade::activation`); None = never (ignored like an unknown magic).
-    pub trades: Option<address::Activation>,
+    pub trades: Option<trade::Activation>,
+    /// PAYMENT TIE: (seller's spend key, exact amount) -> the first reservation that asked for it. Filled by every accepted
+    /// reservation, before the tie too; nothing is removed. It follows from the records, so it is not saved. Without the view
+    /// key: a payment to (B, V) made with key r also passes `trade::paid_to` for (B, kV) with key r/k.
+    pub taken: BTreeMap<([u8; 32], u64), [u8; 32]>,
     pub lots: BTreeMap<[u8; 32], Lot>,
     pub used_payments: BTreeSet<[u8; 32]>,
     pub pending_claims: Vec<PendingClaim>,
@@ -195,6 +199,7 @@ impl Pool {
             market_from: None,
             address_moves: None,
             trades: None,
+            taken: BTreeMap::new(),
             lots: BTreeMap::new(),
             used_payments: BTreeSet::new(),
             pending_claims: vec![],
@@ -779,6 +784,9 @@ impl Pool {
     pub fn trade_net(&self) -> Result<address::Net> {
         Ok(self.trades.context("Trading by signature is not active on this network")?.net)
     }
+    fn tie_on(&self, height: u64) -> bool {
+        self.trades.and_then(|a| a.tie_from).is_some_and(|h| height >= h)
+    }
     /// A lot's terms as a reservation's text names them: an open token by its label.
     fn terms(&self, l: &Lot) -> trade::Terms {
         let ticker = self.open_tokens.get(&l.asset).map_or_else(|| l.ticker.clone(), |t| open::label(&t.text.tick, &t.id));
@@ -834,6 +842,9 @@ impl Pool {
                 ensure!(pb <= l.until, "The reservation would outlast the listing");
                 t.verify_sig(domain, net, Some(&self.terms(&l)))?;
                 let pay = t.body.pay_amount(l.price, domain)?;
+                let asked = (l.seller.spend, pay);
+                ensure!(!self.tie_on(height) || !self.taken.contains_key(&asked), "This seller was already asked for exactly this amount; reserve again (another pay-by block gives another amount)");
+                self.taken.entry(asked).or_insert(rid);
                 self.lots.get_mut(lot).unwrap().reservations.push(Reservation { buyer: *buyer, height, pay_by: pb, pay, record: rid });
                 Ok(json!({"lot":hx(lot),"buyer":buyer.encode(net),"payBy":pb,"pay":pay.to_string()}))
             }
@@ -881,6 +892,10 @@ impl Pool {
         let f = payments.get(&payment).context("The payment transaction is not on this chain")?;
         ensure!(f.txid == payment, "Payment facts for another transaction");
         ensure!(f.height <= height, "The payment is in a later block than the claim");
+        if self.tie_on(height) {
+            ensure!(self.taken.get(&(l.seller.spend, r.pay)) == Some(&r.record), "Another reservation asked this seller for the same amount first; this one cannot be claimed");
+            ensure!(f.height >= r.height, "The payment is in block {}, before the reservation's block {}; it does not count for it", f.height, r.height);
+        }
         let paid = trade::paid_to(&l.seller, &keys, &f.outputs)?;
         ensure!(paid == r.pay, "{}", if paid == 0 { "This transaction key does not show a payment to the seller's address".to_string() } else { format!("The payment is {} piconero; this reservation needs exactly {}", paid, r.pay) });
         self.spend_inputs(&[l.note]);
@@ -979,8 +994,19 @@ impl Pool {
             "tradeReservePrepare" => {
                 let lot = h32(s("lot")?)?;
                 let l = self.lots.get(&lot).context("There is no such lot")?;
-                let pay_by = q["payBy"].as_u64().context("Missing payBy")?;
-                let body = trade::Body::Reserve { lot, pay_by: u32::try_from(pay_by)?, buyer: addr(s("buyer")?)? };
+                let asked = u32::try_from(q["payBy"].as_u64().context("Missing payBy")?)?;
+                let buyer = addr(s("buyer")?)?;
+                let reserve = |pay_by: u32| trade::Body::Reserve { lot, pay_by, buyer };
+                let mut pay_by = asked;
+                // PAYMENT TIE: an earlier pay-by block gives another amount when this one was already asked for.
+                if self.tie_on(height) {
+                    ensure!(u64::from(asked) <= height + trade::MAX_RESERVE, "A reservation lasts at most {} blocks", trade::MAX_RESERVE);
+                    while self.taken.contains_key(&(l.seller.spend, reserve(pay_by).pay_amount(l.price, &domain)?)) {
+                        ensure!(u64::from(pay_by) > height + trade::MIN_OFFER, "No amount is free for this lot right now; try again in a few minutes");
+                        pay_by -= 1;
+                    }
+                }
+                let body = reserve(pay_by);
                 Ok(json!({"body":hx(&body.bytes()),"text":body.text(&domain, net, Some(&self.terms(l)))?,"pay":body.pay_amount(l.price, &domain)?.to_string(),"payBy":pay_by,"payTo":l.seller.encode(net)}))
             }
             "tradeFinalize" => {

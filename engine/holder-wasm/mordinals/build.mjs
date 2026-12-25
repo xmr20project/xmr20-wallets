@@ -27,6 +27,7 @@ await writeFile(join(build,'src/lib.rs'),lib);
 // The same start blocks as holder.wasm (market, sign to move, sign to trade on mainnet). The home folder is written as /Users/user
 // in the error-message paths, as in the committed files.
 const env={...process.env,RUSTFLAGS:[process.env.RUSTFLAGS,'--remap-path-prefix='+homedir()+'=/Users/user'].filter(Boolean).join(' '),XMR20_MARKET_MAINNET_ACTIVATION:'3796100',XMR20_ADDRESS_MOVES_MAINNET_ACTIVATION:'3797288',XMR20_TRADES_MAINNET_ACTIVATION:'3797400'};
+env.XMR20_TRADE_TIE_MAINNET_ACTIVATION='3835656';
 const r=spawnSync('cargo',[check?'check':'build','--release','--target','wasm32-unknown-unknown','--manifest-path',join(build,'Cargo.toml')],{stdio:'inherit',env});
 if(r.status!==0){console.error('cargo failed');process.exit(r.status||1);}
 if(check)console.log('Mordinals engine source compiles (cargo check).');

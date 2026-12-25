@@ -1,4 +1,4 @@
-# XMR20 terminal wallet (CLI) — 0.5.2
+# XMR20 terminal wallet (CLI) — 0.5.3
 
 A wallet you use by typing commands. It runs the **same engine** as the Chrome extension and xmr20.org
 ([`../engine`](../engine)), inside a private headless Chromium that has no window, no extensions and no website.
@@ -21,9 +21,8 @@ Every send shows a review: amount, recipient, network fee, and bridge fees if an
 
 ## Ready-made download
 
-If you don't want the whole repository, download **`xmr20-cli-0.5.1.zip`** from the
-[3 November release](https://github.com/xmr20project/xmr20-wallets/releases/tag/wallets-2026-11-03). Its engine files are
-already built. (0.5.2 differs only in one Monero worker action the CLI does not use; see "Changes in 0.5.2".) With Node.js
+If you don't want the whole repository, download **`xmr20-cli-0.5.3.zip`** from the
+[latest release](https://github.com/xmr20project/xmr20-wallets/releases/latest): the CLI with its engine files already built. With Node.js
 22.12 or newer installed:
 
 1. Unzip it somewhere you will keep, and open a terminal in the unzipped folder.
@@ -182,6 +181,11 @@ npm run check:readonly -- /path/to/test-account.json   # read-only mainnet sync 
 `check:readonly` imports a throwaway account into a temporary folder, syncs XMR and XMR20, and prints the balances. It
 never approves, signs or sends anything, and never prints keys. Opening the token wallet publishes the account's signed
 address-book entry to the bridge, as every wallet does when it opens.
+
+## Changes in 0.5.3
+
+0.5.3 copies the engine files of wallet 0.1.178: the bridge checks of 0.1.177, the fixes of 0.1.175 and 0.1.176, and the market rule that a
+payment belongs to the first reservation that asked for its amount, from Monero block 3,835,656.
 
 ## Changes in 0.5.2
 

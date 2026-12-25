@@ -66,6 +66,15 @@ background runner); the live page offers the site's own wallet.
 
 The settlement is experimental and has not had an independent security review. Trade small amounts.
 
+## What's new in Chrome extension 0.1.178 (26 December 2026)
+
+- **On the Monero Market a payment belongs to whoever was asked for it first.** From Monero block 3,835,656, every reader of the
+  XMR20 ledger refuses a reservation that asks a seller for an amount another reservation has already asked for, and a
+  payment only counts for the first reservation that asked for it, in that reservation's block or later. Before, somebody
+  could make a second reservation with the same amount and take the tokens another buyer had paid for.
+- **Update before that block.** An older version would show another owner for a lot where the new rule decides.
+- **The terminal wallet 0.5.3** has the same engine, and a ready-made download again.
+
 ## What's new in Chrome extension 0.1.177 (25 December 2026)
 
 - **The wallet signs only bridge steps it has built itself.** For a deposit to Monero it now makes the Solana instruction
@@ -272,9 +281,9 @@ Since 0.1.145:
 The [Releases page](https://github.com/xmr20project/xmr20-wallets/releases) has files you can use without building
 anything:
 
-- **`XMR20-Wallet-0.1.177.zip`**: the Chrome extension as released. Unzip it and load it in
+- **`XMR20-Wallet-0.1.178.zip`**: the Chrome extension as released. Unzip it and load it in
   `chrome://extensions` ([step-by-step guide](INSTALL.md)).
-- **`xmr20-cli-0.5.1.zip`** (in the [3 November release](https://github.com/xmr20project/xmr20-wallets/releases/tag/wallets-2026-11-03)): the terminal wallet with its engine already built. You need Node.js 22, then
+- **`xmr20-cli-0.5.3.zip`**: the terminal wallet with its engine already built. You need Node.js 22, then
   `npm install`, `npm run setup` and `./xmr20` ([steps](cli/README.md#ready-made-download)).
 - **`SHA256SUMS.txt`**: each file's fingerprint, so you can check that your download is complete and unchanged.
 
@@ -352,7 +361,7 @@ instead of `./xmr20`. All commands are explained in [`cli/README.md`](cli/README
 ```
 
 - `npm run build:engine` puts the engine's browser files in `engine/dist/`. The extension, the website wallet and the CLI
-  each copy them from there. The build checks that these files are byte-for-byte the same as in wallet 0.1.177.
+  each copy them from there. The build checks that these files are byte-for-byte the same as in wallet 0.1.178.
 - The XMR20 token engine runs in the browser: the extension popup, the xmr20.org page, or the CLI's private headless
   Chromium. Your keys never leave your computer. Scanning, proving and signing happen locally.
 
