@@ -160,7 +160,7 @@ impl W {
         let mut pool = Pool::new(domain);
         pool.market_from = Some(0);
         pool.address_moves = Some(address::Activation { from: 0, net: MAINNET });
-        pool.trades = active.map(|from| address::Activation { from, net: MAINNET });
+        pool.trades = active.map(|from| trade::Activation { from, net: MAINNET, tie_from: None });
         Self { pool, vks, domain, issuer, asset: asset_for_mint("TestMint1111111111111111111111111111111111").unwrap(), height: 1, binding: 0 }
     }
     /// One record in its own block (claims settle at the end of it, with `payments`).
@@ -365,3 +365,6 @@ fn records_fit_one_carrier() {
         assert_eq!(Trade::decode(&wire).unwrap().encode(), wire);
     }
 }
+
+#[path = "trade_tie_tests.rs"]
+mod tie;

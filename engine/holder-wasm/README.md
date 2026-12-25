@@ -32,7 +32,7 @@
 
 | Path | What it is |
 |---|---|
-| `holder.wasm` | The built engine (`xmr20-holder-wasm 0.0.7-address-moves` with fast start, sign to trade and open tokens, built from `crate/` and `core/` with `XMR20_MARKET_MAINNET_ACTIVATION=3796100`, `XMR20_ADDRESS_MOVES_MAINNET_ACTIVATION=3797288`, `XMR20_TRADES_MAINNET_ACTIVATION=3797400` and `XMR20_OPEN_TOKENS_MAINNET_ACTIVATION=3812510`, rustc 1.99.0 (`b940084d7`), sha256 `55947ac3…`). The engine of XMR20 Wallet 0.1.175 and later and of xmr20.org since 24 December 2026; it refuses a record whose token id is not a field element (the engine before it, `12a53464…` of 0.1.148 to 0.1.174, stopped on one). Its error-message paths name the build machine's folders with the home folder written as `/Users/user`. |
+| `holder.wasm` | The built engine (`xmr20-holder-wasm 0.0.7-address-moves` with fast start, sign to trade and open tokens, built from `crate/` and `core/` with `XMR20_MARKET_MAINNET_ACTIVATION=3796100`, `XMR20_ADDRESS_MOVES_MAINNET_ACTIVATION=3797288`, `XMR20_TRADES_MAINNET_ACTIVATION=3797400`, `XMR20_OPEN_TOKENS_MAINNET_ACTIVATION=3812510` and `XMR20_TRADE_TIE_MAINNET_ACTIVATION=3835656`, rustc 1.99.0 (`b940084d7`), sha256 `a22534e7…`). The engine of XMR20 Wallet 0.1.178: from block 3,835,656 a payment belongs to the first reservation that asked the seller for exactly its amount. The engine before it, `55947ac3…` of 0.1.175 to 0.1.177, does not have this rule. Its error-message paths name no folder of the build machine. |
 | `mordinals.wasm` | The Mordinals engine the Chrome extension runs as `vendor/mordinals.wasm` since 0.1.142 (sha256 `b892485a…` since 0.1.144, cleaned the same way as `holder.wasm`; before that `fbd2d908…`; the same file as the xmr20.org wallet's): this engine plus three operations in `mordinals/mordinals_ops.rs`. `mordinalsFind` finds which entries of the public Mordinals owner list belong to this wallet, `mordinalsClaimSign` signs a claim with the owner coin's one-time key, and `mordinalsSign` signs one line of text that starts with "Mordinals move/list/cancel/reserve: " or "XMR721 collection/mint/burn: ". None of them builds or spends a Monero transaction, and the keys never leave the engine. |
 | `mordinals/` | `mordinals_ops.rs` and `build.mjs`, which builds `mordinals.wasm` from a copy of `crate/` with that file added: one module line in `native.rs`, one dispatch line in `lib.rs`, the engine info string extended with `"mordinals":"local-candidate-2-xmr721"` (what the installed engine reports), and the package renamed `xmr20-holder-wasm-mordinals`. |
 | `crate/` | The wasm crate (`xmr20-holder-wasm-market`): `src/lib.rs` (token engine API), `src/native.rs` (the Monero side: scanning your XMR and building carrier transactions), `src/market_ops.rs` and `src/native_market.rs` (lots, sales and spare anchors), `src/nft_ops.rs` and `src/nft_v2.rs` (anchored NFT sales, not open yet). The `lab-adversary` feature is a separately built TEST-ONLY copy for the settlement tests; the wallets never use it. |
@@ -51,14 +51,15 @@ cd engine/holder-wasm/crate
 RUSTFLAGS="--remap-path-prefix=$HOME=/Users/user" \
 XMR20_MARKET_MAINNET_ACTIVATION=3796100 XMR20_ADDRESS_MOVES_MAINNET_ACTIVATION=3797288 XMR20_TRADES_MAINNET_ACTIVATION=3797400 \
 XMR20_OPEN_TOKENS_MAINNET_ACTIVATION=3812510 \
+XMR20_TRADE_TIE_MAINNET_ACTIVATION=3835656 \
   cargo build --release --locked --target wasm32-unknown-unknown
 ```
 
 The output is `target/wasm32-unknown-unknown/release/xmr20_holder_wasm_market.wasm`. `RUSTFLAGS` keeps your home folder out of the file
 (Rust writes source paths into error messages). Release builds take several
 minutes the first time. `XMR20_MARKET_MAINNET_ACTIVATION` sets the market's start block on mainnet and
-`XMR20_ADDRESS_MOVES_MAINNET_ACTIVATION` the sign-to-move start block, `XMR20_TRADES_MAINNET_ACTIVATION` the sign-to-trade start block and `XMR20_OPEN_TOKENS_MAINNET_ACTIVATION` the block from which deploy and mint records count; without them the engine ignores those records on mainnet. Every program that reads XMR20 balances (wallets, the bridge's indexer and issuer) must
-be built with the same value.
+`XMR20_ADDRESS_MOVES_MAINNET_ACTIVATION` the sign-to-move start block, `XMR20_TRADES_MAINNET_ACTIVATION` the sign-to-trade start block and `XMR20_OPEN_TOKENS_MAINNET_ACTIVATION` the block from which deploy and mint records count; without them the engine ignores those records on mainnet. `XMR20_TRADE_TIE_MAINNET_ACTIVATION` (3,835,656) is the first block of the payment tie: from there a payment of an exact amount belongs to the first reservation that asked the seller for it. A build with the sign-to-trade block but without this one stops, and the engine's `version` answer names both (`tradesFrom`, `tradeTieFrom`). Every program that reads XMR20 balances (wallets, the bridge's indexer and issuer) must
+be built with the same values.
 
 Core tests (native, no wasm target):
 
@@ -67,7 +68,7 @@ cd engine/holder-wasm/core
 cargo test --release
 ```
 
-59 of the 72 tests run from this repository, including sign to trade (`trade_tests.rs`, with records and payments made by
+77 of the 90 tests run from this repository, including sign to trade (`trade_tests.rs`, with records and payments made by
 real wallet2 wallets in `trade_fixtures.json`), sign to move (`address_tests.rs`) and open tokens (`open_tests.rs` with
 `open_fixtures.json`, and most of `review_tests.rs`); they read the test network's public verifying keys from
 `../params/test-v2/manifest.json`. Six are ignored: a long search kept as a record, and the five cases of

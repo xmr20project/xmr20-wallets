@@ -57,7 +57,7 @@ getrandom::register_custom_getrandom!(host_random);
 /// A fresh ledger pool for this manifest's network, with the market rules from their activation height (core `market::activation`).
 /// What a saved record log says when the engine that wrote it read open deploys and mints.
 const OPEN_RULES: &str = "open-tokens-1";
-fn fresh_pool(domain: [u8; 32], manifest: &Manifest, open_test: Option<[u8; 32]>) -> pool::Pool {
+fn fresh_pool(domain: [u8; 32], manifest: &Manifest, open_test: Option<[u8; 32]>) -> Result<pool::Pool> {
     let mut p = pool::Pool::new(domain);
     // OPEN TOKENS: open deploys and XO1 from their activation height (core `open::activation`). A test chain
     // names the XMR721 ledger whose inscriptions announce tokens (`params` with `openTestLedger`); mainnet never does.
@@ -67,7 +67,8 @@ fn fresh_pool(domain: [u8; 32], manifest: &Manifest, open_test: Option<[u8; 32]>
     p.address_moves = core::address::activation(&manifest.network.kind);
     // SIGN TO TRADE (2 Nov 2026): XT1 from its activation height (core `trade::activation`).
     p.trades = core::trade::activation(&manifest.network.kind);
-    p
+    core::trade::check_rules(&manifest.network.kind, p.trades)?;
+    Ok(p)
 }
 pub struct Params {
     pub config: Config,
@@ -527,7 +528,7 @@ impl Engine {
     }
     pub fn call(&mut self, q: &J) -> Result<J> {
         match txt(q, "op")? {
-            "version" => Ok(json!({"scheme":SCHEME,"protocol":PROTOCOL,"engine":"xmr20-holder-wasm 0.0.7-address-moves","market":market_ops::MARKET_PROTOCOL_INFO,"parameterManifest":MANIFEST_FORMAT,"domainLabel":DOMAIN_LABEL,"records":{"public":"XP1","credit":"XC1","burn":"XR1","shield":"XS1","unshield":"XU1","privateA":"XMA","privateB":"XMB","anchored":"XA1","sale":"XL1"},"parameters":self.params.as_ref().map(|p|json!({"label":p.manifest.label,"domain":p.config.domain,"spendLoaded":self.spend_pk.is_some(),"outputLoaded":self.output_pk.is_some()}))})),
+            "version" => Ok(json!({"scheme":SCHEME,"protocol":PROTOCOL,"engine":"xmr20-holder-wasm 0.0.7-address-moves","market":market_ops::MARKET_PROTOCOL_INFO,"parameterManifest":MANIFEST_FORMAT,"domainLabel":DOMAIN_LABEL,"tradesFrom":core::trade::MAINNET_ACTIVATION,"tradeTieFrom":core::trade::TIE_MAINNET_ACTIVATION,"records":{"public":"XP1","credit":"XC1","burn":"XR1","shield":"XS1","unshield":"XU1","privateA":"XMA","privateB":"XMB","anchored":"XA1","sale":"XL1"},"parameters":self.params.as_ref().map(|p|json!({"label":p.manifest.label,"domain":p.config.domain,"spendLoaded":self.spend_pk.is_some(),"outputLoaded":self.output_pk.is_some()}))})),
             "derive" => {
                 let mut root = Zeroizing::new(bytes32(txt(q, "root")?)?);
                 let account = q["account"].as_u64().unwrap_or(0) as u32;
@@ -571,7 +572,7 @@ impl Engine {
                     ensure!(p.manifest.network.kind != "mainnet", "The mainnet inscription ledger is fixed");
                     Some(bytes32(q["openTestLedger"].as_str().context("openTestLedger: a ledger domain in hex")?)?)
                 };
-                self.pool = Some(fresh_pool(p.domain, &p.manifest, self.open_test));
+                self.pool = Some(fresh_pool(p.domain, &p.manifest, self.open_test)?);
                 self.note_origin.clear();
                 self.records.clear();
                 self.pool_log.clear();
@@ -584,7 +585,7 @@ impl Engine {
                 Ok(json!({"domain":domain}))
             }
             "reset" => {
-                let fresh = fresh_pool(self.params()?.domain, &self.params()?.manifest, self.open_test);
+                let fresh = fresh_pool(self.params()?.domain, &self.params()?.manifest, self.open_test)?;
                 self.pool = Some(fresh);
                 self.note_origin.clear();
                 self.records.clear();
@@ -720,7 +721,7 @@ impl Engine {
             "poolRestore" => {
                 let tip = q["tip"].as_u64().context("tip")?;
                 let entries = q["log"].as_array().context("log")?;
-                let fresh = fresh_pool(self.params()?.domain, &self.params()?.manifest, self.open_test);
+                let fresh = fresh_pool(self.params()?.domain, &self.params()?.manifest, self.open_test)?;
                 // OPEN TOKENS: a log that reaches the opening block and was written by an engine without these rules holds no
                 // deploy and no mint; replaying it would leave them out. Refuse it, so the scanner starts over from the chain.
                 ensure!(!fresh.open.is_some_and(|a| tip >= a.from) || q["rules"] == OPEN_RULES, "Saved record log was written without the open token rules; rescanning");

@@ -1,5 +1,5 @@
 {
- "version": "0.1.177",
+ "version": "0.1.178",
  "files": {
   "THIRD-PARTY-NOTICES.txt": "b7eead03bc5364519d7f6b5d45418296aa2c32f665f86c0c09f069c8577cda41",
   "app.js": "f29757cc3e53e9ec71f5a35b469b0aba6b7c17fa283dbd5def9d959e9f62428d",
@@ -12,7 +12,7 @@
   "icons/tokens/covert.png": "1de3604a8c4b2ce443a02e3f37ffded04c34de76ee6e472904ff2b0b591f83c2",
   "icons/tokens/xmr20.png": "c01cfd685926a4b017707bab7ee5322098169ec0bee8de569bc52e6b948594d8",
   "inscriptions/site-shell.css": "579a17028b03756977cf81c63f8dcd8be3d87f729432c084cf1d36a7f67bbd37",
-  "manifest.json": "1783a9e801230c6f5c7a6bd12e004fd1d4547c19663ad35ae8cc5df5a5fe459f",
+  "manifest.json": "82879dd1261df7d8a39f1796d457fe0f0d72488d289aac4bad3ae24d7a1af9a5",
   "market-entry.css": "6781757c7a3ba52754f619c5f826d3a06e8c3151400f05cf02b2a743433028c8",
   "market-entry.js": "4bc8f27750da6f5c0310ea3e56461ddfa4afb9e975112c3e63bafcda7888354d",
   "market-runner.html": "6621f5becc98f2e21538916896c48686da64206798d2aef26373fa8a577aec0b",
@@ -41,7 +41,7 @@
   "sync-runner.js": "733d9acbb2698a6995867150ce5b4b392f70a818ac2f425daa37d18751c8ba9e",
   "vendor/LICENSE.txt": "1ff271e3025cb8284c3ae3091ba19ee1dd1610cd984fddb98b582776de960127",
   "vendor/burn.worker.js": "63441e1088b754c735f82a4faa569d65f3b875749f356d63ac976a31f6d0b011",
-  "vendor/holder.wasm": "55947ac319b26eab137907b6520ea2733fe43a188658ed98fcfbd97b1ba320af",
+  "vendor/holder.wasm": "a22534e7e0f7e5c0dca5f7df5d3207a51fb37101320fc806f7f0167d12217a05",
   "vendor/joint-owner.worker.js": "d4fe5f2d9dd7c64c11836a48e11f7b8a01e6915a4ad1a065e29deaffb719551b",
   "vendor/joint-transferable.worker.js": "024062718d56bc4a7b741214c4d5bd5da7cd8278e09bdfbd88b9bc0322ea82d3",
   "vendor/keys.worker.js": "2caf4ffb60863f01109c8340e5217d00a921c992b74db357507f11274c8aca63",

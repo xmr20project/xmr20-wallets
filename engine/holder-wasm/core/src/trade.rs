@@ -26,6 +26,11 @@
 //! not after the claim's (the same block as the reservation is fine: buyers pay at once), was never used before, and pays the
 //! seller's address EXACTLY `pay` — the exact amount alone ties a payment to its reservation
 //! (transaction-key derivation as wallet2's check_tx_key, plus the amount commitment). Then the lot note goes to the buyer.
+//!
+//! PAYMENT TIE (25 Dec 2026), in blocks from `Activation::tie_from` on: an exact amount belongs to the first reservation that
+//! asked this seller (spend key) for it, for good. reserve: refused when the seller was already asked for this amount
+//! by any reservation of any lot, also one made before the tie. claim: only for a reservation that was the first to ask for its
+//! amount, and only with a payment whose block is not before the reservation's block.
 use anyhow::{ensure, Context, Result};
 use curve25519_dalek::{constants::ED25519_BASEPOINT_POINT as G, edwards::CompressedEdwardsY, scalar::Scalar, traits::IsIdentity, EdwardsPoint};
 use decaf377::{Element, Fq};
@@ -43,36 +48,90 @@ pub const OP_CANCEL: u8 = 2;
 pub const OP_RESERVE: u8 = 3;
 pub const OP_CLAIM: u8 = 4;
 pub const MAX_RESERVE: u64 = 30;
+/// A reservation prepared with another pay-by block than the one asked for leaves the buyer at least this many blocks.
+pub const MIN_OFFER: u64 = 10;
 pub const MAX_INPUTS: usize = 4;
 pub const MAX_KEYS: usize = 17;
 pub const MAX_TICKER: usize = 12;
 
 /// Mainnet start block, set at BUILD time (XMR20_TRADES_MAINNET_ACTIVATION=<height>); test chains are on from the start.
-pub const MAINNET_ACTIVATION: Option<u64> = parse_height(option_env!("XMR20_TRADES_MAINNET_ACTIVATION"));
-const fn parse_height(v: Option<&str>) -> Option<u64> {
+pub const MAINNET_ACTIVATION: Option<u64> = parse_height(option_env!("XMR20_TRADES_MAINNET_ACTIVATION"), "XMR20_TRADES_MAINNET_ACTIVATION must be a block height");
+const fn parse_height(v: Option<&str>, error: &str) -> Option<u64> {
     let Some(s) = v else { return None };
     let b = s.as_bytes();
     if b.is_empty() || b.len() > 12 {
-        panic!("XMR20_TRADES_MAINNET_ACTIVATION must be a block height");
+        panic!("{}", error);
     }
     let mut n: u64 = 0;
     let mut i = 0;
     while i < b.len() {
         if b[i] < b'0' || b[i] > b'9' {
-            panic!("XMR20_TRADES_MAINNET_ACTIVATION must be a block height");
+            panic!("{}", error);
         }
         n = n * 10 + (b[i] - b'0') as u64;
         i += 1;
     }
     Some(n)
 }
-pub fn activation(network_kind: &str) -> Option<address::Activation> {
+/// PAYMENT TIE: from this block an exact amount belongs to the first reservation that asked a seller for it, and a payment
+/// counts only from its reservation's block on. Mainnet: set at BUILD time (XMR20_TRADE_TIE_MAINNET_ACTIVATION=<height>).
+pub const TIE_MAINNET_ACTIVATION: Option<u64> = parse_height(option_env!("XMR20_TRADE_TIE_MAINNET_ACTIVATION"), "XMR20_TRADE_TIE_MAINNET_ACTIVATION must be a block height");
+// A reader without the tie would keep another ledger than the others, without a word: such a build fails.
+const _: () = assert!(
+    match (MAINNET_ACTIVATION, TIE_MAINNET_ACTIVATION) {
+        (Some(from), Some(tie)) => tie >= from,
+        (None, None) => true,
+        _ => false,
+    },
+    "Set XMR20_TRADE_TIE_MAINNET_ACTIVATION (first block of the payment tie) together with the first block of the trades, and not below it"
+);
+/// The trade rules of a ledger: their first block, the network of their addresses, and the first block of the payment tie.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Activation {
+    pub from: u64,
+    pub net: Net,
+    pub tie_from: Option<u64>,
+}
+pub fn activation(network_kind: &str) -> Option<Activation> {
     match network_kind {
-        "offline-fakechain" => Some(address::Activation { from: 0, net: address::MAINNET }),
-        "stagenet" => Some(address::Activation { from: 0, net: address::STAGENET }),
-        "mainnet" => MAINNET_ACTIVATION.map(|from| address::Activation { from, net: address::MAINNET }),
+        "offline-fakechain" => Some(Activation { from: 0, net: address::MAINNET, tie_from: Some(0) }),
+        "stagenet" => Some(Activation { from: 0, net: address::STAGENET, tie_from: Some(0) }),
+        "mainnet" => MAINNET_ACTIVATION.map(|from| Activation { from, net: address::MAINNET, tie_from: TIE_MAINNET_ACTIVATION }),
         _ => None,
     }
+}
+/// Every reader asks this before it reads a block: on mainnet the rules it hands to its ledger are the built-in ones, the tie
+/// among them.
+pub fn check_rules(network_kind: &str, rules: Option<Activation>) -> Result<()> {
+    if network_kind == "mainnet" {
+        ensure!(rules.is_some_and(|r| r.tie_from.is_some()), "This program was built without the first block of the trades or of the payment tie; it must not read mainnet");
+        ensure!(rules == activation(network_kind), "The trade rules handed to the ledger are not the ones this program was built with");
+    }
+    Ok(())
+}
+/// The built-in rules, for programs that a test chain can set otherwise: XMR20_TRADES_FROM ("off" or a block height; the tie
+/// from the same block) and XMR20_TRADE_TIE_FROM ("off" or a block height). On mainnet the first is not read, and the second,
+/// if it is there, must name the built-in height.
+pub fn activation_from_env(network_kind: &str) -> Result<Option<Activation>> {
+    let height = |name: &str| -> Result<Option<Option<u64>>> {
+        match std::env::var(name) {
+            Err(_) => Ok(None),
+            Ok(v) if v == "off" => Ok(Some(None)),
+            Ok(v) => Ok(Some(Some(v.parse().map_err(|_| anyhow::anyhow!("{name} is neither off nor a block height"))?))),
+        }
+    };
+    let mut rules = activation(network_kind);
+    if network_kind != "mainnet" {
+        if let Some(from) = height("XMR20_TRADES_FROM")? {
+            let net = if network_kind == "stagenet" { address::STAGENET } else { address::MAINNET };
+            rules = from.map(|from| Activation { from, net, tie_from: Some(from) });
+        }
+    }
+    if let (Some(r), Some(tie)) = (rules.as_mut(), height("XMR20_TRADE_TIE_FROM")?) {
+        r.tie_from = tie;
+    }
+    check_rules(network_kind, rules)?;
+    Ok(rules)
 }
 
 /// The owner of a listed lot's note: a decaf377 key nobody can sign for (as address::owner_key, another label).
