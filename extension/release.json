@@ -1,8 +1,8 @@
 {
- "version": "0.1.176",
+ "version": "0.1.177",
  "files": {
   "THIRD-PARTY-NOTICES.txt": "b7eead03bc5364519d7f6b5d45418296aa2c32f665f86c0c09f069c8577cda41",
-  "app.js": "1d2ff849b92cf972e465d919d84bce0c731b20c6a852f55f04fbd7b89a47d0f2",
+  "app.js": "f29757cc3e53e9ec71f5a35b469b0aba6b7c17fa283dbd5def9d959e9f62428d",
   "approval.html": "7f31f2f900a2b35082dec6d213b38c6f066a5db136b6d3683e3c383e466eee40",
   "approval.js": "a79f1f84c7c202ecd4719e53a90684da170f6a7867e8480193f7a2713d1d2b0b",
   "background.js": "ae02071c31115c7ad7ab5460ee10ed6341fe054ce8cbbb565e8a2dcc3e4bf459",
@@ -12,7 +12,7 @@
   "icons/tokens/covert.png": "1de3604a8c4b2ce443a02e3f37ffded04c34de76ee6e472904ff2b0b591f83c2",
   "icons/tokens/xmr20.png": "c01cfd685926a4b017707bab7ee5322098169ec0bee8de569bc52e6b948594d8",
   "inscriptions/site-shell.css": "579a17028b03756977cf81c63f8dcd8be3d87f729432c084cf1d36a7f67bbd37",
-  "manifest.json": "823abede7043a770f80dd4178a1983fa5dcc4b540398b86553afe70b11639063",
+  "manifest.json": "1783a9e801230c6f5c7a6bd12e004fd1d4547c19663ad35ae8cc5df5a5fe459f",
   "market-entry.css": "6781757c7a3ba52754f619c5f826d3a06e8c3151400f05cf02b2a743433028c8",
   "market-entry.js": "4bc8f27750da6f5c0310ea3e56461ddfa4afb9e975112c3e63bafcda7888354d",
   "market-runner.html": "6621f5becc98f2e21538916896c48686da64206798d2aef26373fa8a577aec0b",
@@ -55,7 +55,7 @@
   "vendor/native-carrier-transaction.js": "de9b9e92118d5abb66cc1d893364d3fcab4dbb9d7ab5220088cc100e6991d2b3",
   "vendor/native.worker.js": "86af0e2ecda2f005fe5f610bba081f7b9954cecfa64f5be571b6cd343d11ea6f",
   "vendor/parameters-manifest.json": "1b1a27dcb1c4b3d93e4b38963c0b32595e44362a86296aa9445f468a51f1841b",
-  "vendor/private-claim.worker.js": "d896b51fe12fa19612c6b95377ebf9a497de3e458a4c2637ac50c126a78ead79",
+  "vendor/private-claim.worker.js": "f076c7f266dcf33233701381fa1eb9c07c41e20c9ea8981f7b524ed58241ff67",
   "vendor/private-holder.worker.js": "8d7bb858be07437e2e0753c1a3453d92f47a74d3c71288949c3d8a8efdc5c293",
   "vendor/transfer.worker.js": "5cd4fd08bb5ea89c2efd216cd5628aeb4f88155b58cd9ecae8278e397b0a8de7"
  }
