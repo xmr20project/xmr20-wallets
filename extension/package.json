@@ -1,6 +1,6 @@
 {
   "name": "@xmr20/wallet-extension",
-  "version": "0.1.176",
+  "version": "0.1.177",
   "private": true,
   "type": "module",
   "description": "XMR20 Wallet Chrome extension (experimental)",

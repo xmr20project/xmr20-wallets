@@ -1,0 +1,209 @@
+{
+ "note": "Made by the live bridge service code of 25 December 2026, offline, for the public test account of seed 07 x 32.",
+ "owner": "GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB",
+ "ownerKey": "abababababababababababababababababababababababababababababababab",
+ "deposits": [
+  {
+   "symbol": "XMR20",
+   "mint": "Cy5TzDyJ4mo6MBAbpwUcAgdfNiXYKrYUPrvhPGVU6XMR",
+   "amount": "1000000",
+   "nonce": "1111111111111111111111111111111111111111111111111111111111111111",
+   "binding": "bd48c88da1e3cd51125007eeb044d2541f2b2c161916f536d537150117f4e133",
+   "hasReadyTransaction": false,
+   "fee": "15000",
+   "net": "985000",
+   "program": "94GFt4FYbrXmZkqbT4k3NtDCseuJ636soqzSzECstSrX",
+   "instruction": {
+    "programId": "94GFt4FYbrXmZkqbT4k3NtDCseuJ636soqzSzECstSrX",
+    "keys": [
+     {
+      "pubkey": "GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB",
+      "isSigner": true,
+      "isWritable": true
+     },
+     {
+      "pubkey": "4CewxDy2ee7d5Cxey4RN4naCurfa4iJoPmhYbyTognGc",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "CJZd4V4cZ6McCR92NBVs7iG3CW24taC7BwARpDqYntEM",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "Cy5TzDyJ4mo6MBAbpwUcAgdfNiXYKrYUPrvhPGVU6XMR",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "BGkrPRMoopzfkAex4bo7vh4db7AzeCjy1TUumdwfDqbU",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "11111111111111111111111111111111",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "8XZY1TtwN2iwxN7ngQorVCpoV8JTuGjwB4gPAoQxLcKt",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "GRSz7FyooFEw7wLmVR5yvmuCV32YWoWkvDwenFEA91PU",
+      "isSigner": false,
+      "isWritable": true
+     }
+    ],
+    "data": "CkBCDwAAAAAAERERERERERERERERERERERERERERERERERERERERERG9SMiNoePNURJQB+6wRNJUHyssFhkW9TbVNxUBF/ThM5g6AAAAAAAA"
+   }
+  },
+  {
+   "symbol": "XMR20 odd amount",
+   "mint": "Cy5TzDyJ4mo6MBAbpwUcAgdfNiXYKrYUPrvhPGVU6XMR",
+   "amount": "49999999999999",
+   "nonce": "2222222222222222222222222222222222222222222222222222222222222222",
+   "binding": "e78f46cf1697acbf24179c935034048dae1887f206b67da8db71981d55dcb651",
+   "hasReadyTransaction": false,
+   "fee": "750000000000",
+   "net": "49249999999999",
+   "program": "94GFt4FYbrXmZkqbT4k3NtDCseuJ636soqzSzECstSrX",
+   "instruction": {
+    "programId": "94GFt4FYbrXmZkqbT4k3NtDCseuJ636soqzSzECstSrX",
+    "keys": [
+     {
+      "pubkey": "GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB",
+      "isSigner": true,
+      "isWritable": true
+     },
+     {
+      "pubkey": "4CewxDy2ee7d5Cxey4RN4naCurfa4iJoPmhYbyTognGc",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "CJZd4V4cZ6McCR92NBVs7iG3CW24taC7BwARpDqYntEM",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "Cy5TzDyJ4mo6MBAbpwUcAgdfNiXYKrYUPrvhPGVU6XMR",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "BGkrPRMoopzfkAex4bo7vh4db7AzeCjy1TUumdwfDqbU",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "11111111111111111111111111111111",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "12P6VaB1cXi6aGt1wPRK2zQi36bmTDpkfqkSyGrGjas1",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "GRSz7FyooFEw7wLmVR5yvmuCV32YWoWkvDwenFEA91PU",
+      "isSigner": false,
+      "isWritable": true
+     }
+    ],
+    "data": "Cv8fPYh5LQAAIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiLnj0bPFpesvyQXnJNQNASNrhiH8ga2fajbcZgdVdy2UQDMe5+uAAAA"
+   }
+  },
+  {
+   "symbol": "EXTREMIST",
+   "mint": "9MwJfFGc3jNkAKLwma4kkUYivs19yJsWXuPD15RegXMR",
+   "amount": "2500000",
+   "nonce": "3333333333333333333333333333333333333333333333333333333333333333",
+   "binding": "d75bd620f3d5f53d5c2edafefc378f47dda75a11dd700053dc7bec00e13cc1b4",
+   "hasReadyTransaction": false,
+   "fee": "0",
+   "net": "2500000",
+   "program": "94GFt4FYbrXmZkqbT4k3NtDCseuJ636soqzSzECstSrX",
+   "instruction": {
+    "programId": "94GFt4FYbrXmZkqbT4k3NtDCseuJ636soqzSzECstSrX",
+    "keys": [
+     {
+      "pubkey": "GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB",
+      "isSigner": true,
+      "isWritable": true
+     },
+     {
+      "pubkey": "GsKtpXSLJceMuitp6QTtBkLHXCRrwSxiMeJE1AVqmmCx",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "MzUskNCdAEQhqjQ5wYzsCAt1cxvwpZ4uQoy5ihpWsff",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "9MwJfFGc3jNkAKLwma4kkUYivs19yJsWXuPD15RegXMR",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "2H7owoApWJ9YsKpskLwcSiC25bXrrKUWGvEBWq8T3pCF",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "11111111111111111111111111111111",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "HoD4hLMRZdMhs5YSHdwM2i2516xVMV2dCWfaDUvZ3yzX",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "Gka4eYfsCtWMsgKvekfqcQSd7ukZ7WTAx68PSXLnsyPN",
+      "isSigner": false,
+      "isWritable": true
+     }
+    ],
+    "data": "CqAlJgAAAAAAMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzPXW9Yg89X1PVwu2v78N49H3adaEd1wAFPce+wA4TzBtAAAAAAAAAAA"
+   }
+  }
+ ],
+ "returned": {
+  "destination": "GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB",
+  "request": "4444444444444444444444444444444444444444444444444444444444444444",
+  "binding": "74e79a393c276b7261c267f2f2b054d5403ef70bca206c398e0836ebdbdfe0c9"
+ },
+ "claim": {
+  "body": {
+   "profile": "XMR20-INDEPENDENT-OWNERSHIP-OFFLINE-LAB-1",
+   "manifest": "5555555555555555555555555555555555555555555555555555555555555555",
+   "kind": "MIGRATE",
+   "claim": "6666666666666666666666666666666666666666666666666666666666666666",
+   "amount": "10000000000",
+   "owner": "xmr20t1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"
+  },
+  "messageHash": "cfcbe02753206278e099461fd5253489ae4abc629c2d1c3e917bb580c317906d"
+ }
+}
