@@ -1,4 +1,5 @@
 import {packFeed,PACKS,PACK_NODE} from './block-packs.js';
+import {askTransactions} from './holder-carrier.js';
 // Holder engine host: loads the wasm module built from holder-wasm/ (no
 // wasm-bindgen; JSON over a C ABI) and replays the PUBLIC chain from a Monero
 // daemon's JSON-RPC into it. Environment-agnostic (worker or Node tests): the
@@ -69,7 +70,9 @@ export function createChainScanner(engine,{rpc,fetch:fetchOnce=globalThis.fetch,
  async function agreed(hashes,tip){for(const [h,hash] of [...(hashes||[])].sort((a,b)=>b[0]-a[0]))if(Number.isInteger(h)&&h<=tip&&await headerHash(h)===hash)return h;return null;}
  // Transactions from the node, pruned (no signatures or range proofs; ids re-checked with the prunable hash). A version-1
  // transaction's id covers its signatures, so the few still mined (old pre-RingCT outputs) are fetched whole.
- async function getTxs(ids,prune=true){const t=[];for(let i=0;i<ids.length;i+=TXBATCH)t.push(...((await other('/get_transactions',{txs_hashes:ids.slice(i,i+TXBATCH),decode_as_json:false,prune})).txs||[]));
+ // A refused answer is asked again like a busy one, then the read fails: it never counts as "the node does not have it".
+ async function askedTxs(ids,prune){for(let attempt=0;;attempt++){try{return await askTransactions(other,ids,{decode_as_json:false,prune});}catch(e){if(!e.refused||attempt>=5)throw e;}await new Promise(done=>setTimeout(done,500*2**attempt));}}
+ async function getTxs(ids,prune=true){const t=[];for(let i=0;i<ids.length;i+=TXBATCH)t.push(...await askedTxs(ids.slice(i,i+TXBATCH),prune));
   const v1=prune?t.filter(x=>x.pruned_as_hex?.startsWith('01')).map(x=>x.tx_hash):[];
   if(v1.length){const whole=new Map((await getTxs(v1,false)).map(x=>[x.tx_hash,x]));for(const x of t)if(whole.has(x.tx_hash)){x.as_hex=whole.get(x.tx_hash).as_hex;delete x.pruned_as_hex;delete x.prunable_hash;}}
   return t;}
@@ -173,7 +176,9 @@ export function createChainScanner(engine,{rpc,fetch:fetchOnce=globalThis.fetch,
    const pool=height>=poolNext,native=height>=nativeNext;
    const r=engine.call({op:'applyBlock',height,block:b.blob,txs:got.txs,pool,native});applied+=r.records.length;received+=r.native?.received||0;
    // SIGN TO TRADE: this block's claims settle now, with the payment transactions fetched from the node (missing = not on chain).
-   if(r.claims?.length)engine.call({op:'resolveClaims',height,txs:await paymentTxs(r.claims)});
+   // Without the node's answer the block stays unsettled, and the engine takes no other block until it is: the next sync then
+   // starts again from the last saved progress.
+   if(r.claims?.length){let paid;try{paid=await paymentTxs(r.claims);}catch(e){ready=false;throw e;}engine.call({op:'resolveClaims',height,txs:paid});}
    // A record in a block the pool took from the indexer list but that the list left out: start the pool over from the chain.
    if(r.unlisted?.length){ledgerOff=true;ready=false;resumeFrom={pool:null,native:native&&nativeNext-1>=nativeFirst?{from:nativeFirst,state:engine.call({op:'nativeSnapshot'}),hashes:[...known].filter(([k])=>k<=nativeNext-1)}:null};
     ledgerState={source:'chain',ledgerError:'The XMR20 indexers left out or reordered '+r.unlisted.length+' record(s) in block '+height};throw Error('The XMR20 indexers left out or reordered a record; reading the full token history from the chain instead. Retry.');}

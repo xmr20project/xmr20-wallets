@@ -129,7 +129,8 @@ export async function reduceMarket(txs,{tip,confirmations,open,mapcodec}){
  return {profile:'xmr20-nft-v2+market-anchors',tip,confirmations,collections:[...collections.values()],tokens:[...tokens.values()],events};
 }
 // Incremental, reorg-aware index over the wallet's own node (block hashes remembered; rewinds to the fork point).
-export function createNftLedger({json,other,confirmations,open,mapcodec,startHeight=0}){
+// `transactions(ids, options)`: askTransactions of holder-carrier.js, so a refused answer is never read as an empty block.
+export function createNftLedger({json,transactions,confirmations,open,mapcodec,startHeight=0}){
  let txs=[],hashes=[],scanned=startHeight-1,last=null,running=null;
  const chainTx=(tx,height)=>{const j=JSON.parse(tx.as_json);return {txid:tx.tx_hash,height,extra:Uint8Array.from(j.extra),keyImages:(j.vin||[]).map(i=>i.key?.k_image).filter(Boolean).map(k=>String(k).toLowerCase())};};
  async function run(){
@@ -138,7 +139,8 @@ export function createNftLedger({json,other,confirmations,open,mapcodec,startHei
   hashes.length=Math.max(0,scanned-startHeight+1);txs=txs.filter(t=>t.height<=scanned);
   for(let height=scanned+1;height<=tip;height++){
    const b=await json('get_block',{height});hashes[height-startHeight]=b.block_header.hash;const ids=b.tx_hashes||[];
-   if(ids.length){const t=await other('/get_transactions',{txs_hashes:ids,decode_as_json:true});for(const tx of t.txs||[]){try{const x=chainTx(tx,height);if(extractCarrier(x.extra))txs.push(x);}catch{}}}
+   // At most 100 ids in one request (a restricted node takes no more). A refused answer ends the read here; the next one asks this block again.
+   for(let i=0;i<ids.length;i+=100){for(const tx of await transactions(ids.slice(i,i+100),{decode_as_json:true})){try{const x=chainTx(tx,height);if(extractCarrier(x.extra))txs.push(x);}catch{}}}
    scanned=height;
   }
   last=await reduceMarket(txs,{tip,confirmations,open,mapcodec});return last;
