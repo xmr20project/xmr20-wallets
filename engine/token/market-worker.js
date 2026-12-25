@@ -3,6 +3,7 @@
 // (fee rate, output distribution, pool spends, get_outs rounds, anchor spend status) and hands public results back.
 // The engine's marketGuard refuses every network but the offline fakechain: real trading stays disabled.
 import {createNftLedger} from './market-nft-ledger.js';
+import {askTransactions} from './holder-carrier.js';
 const RETRY=/round limit|did not converge/;
 // 30 Oct 2026: anchored NFT sales. `mapcodec` (the reader's palette-map codec) lets the wallet's own NFT ledger check artwork
 // exactly as the reader does; without it the NFT actions are unavailable.
@@ -44,7 +45,7 @@ export function createMarketWorker({engine,scanner,rpc,fetch:f=globalThis.fetch.
  const call=(op,args={})=>engine.call({op,...args});
  const S=v=>String(v);
  let ledger=null;
- const nftLedger=()=>{if(!mapcodec)throw Error('NFT ledger unavailable in this build');ledger??=createNftLedger({json,other,startHeight:Number.isSafeInteger(nftStart)&&nftStart>0?nftStart:0,confirmations:engine.call({op:'marketProfile'}).finalityDepth,open:async h=>engine.call({op:'nftDecode',carrier:h}).envelope,mapcodec});return ledger;};
+ const nftLedger=()=>{if(!mapcodec)throw Error('NFT ledger unavailable in this build');ledger??=createNftLedger({json,transactions:(ids,options)=>askTransactions(other,ids,options),startHeight:Number.isSafeInteger(nftStart)&&nftStart>0?nftStart:0,confirmations:engine.call({op:'marketProfile'}).finalityDepth,open:async h=>engine.call({op:'nftDecode',carrier:h}).envelope,mapcodec});return ledger;};
  const ledgerView=st=>({tip:st.tip,confirmations:st.confirmations,tokens:st.tokens.map(t=>({id:t.id,collection:t.collection,collectionName:t.collectionName,name:t.name,edition:t.edition,owner:t.owner,last:t.last,anchor:t.anchor,anchorHeight:t.anchorHeight,history:t.history})),events:st.events.map(e=>({txid:e.txid,height:e.height,status:e.status,operation:e.operation||null,reason:e.reason||null,record:e.status==='pending'&&e.record&&['nft_sale','nft_anchor'].includes(e.record.op)?{op:e.record.op,token:e.record.token,offer:e.record.offer||null}:null}))});
  return {
   async call(action,d){

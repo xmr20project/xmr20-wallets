@@ -1,5 +1,5 @@
 {
- "version": "0.1.175",
+ "version": "0.1.176",
  "files": {
   "THIRD-PARTY-NOTICES.txt": "b7eead03bc5364519d7f6b5d45418296aa2c32f665f86c0c09f069c8577cda41",
   "app.js": "1d2ff849b92cf972e465d919d84bce0c731b20c6a852f55f04fbd7b89a47d0f2",
@@ -12,7 +12,7 @@
   "icons/tokens/covert.png": "1de3604a8c4b2ce443a02e3f37ffded04c34de76ee6e472904ff2b0b591f83c2",
   "icons/tokens/xmr20.png": "c01cfd685926a4b017707bab7ee5322098169ec0bee8de569bc52e6b948594d8",
   "inscriptions/site-shell.css": "579a17028b03756977cf81c63f8dcd8be3d87f729432c084cf1d36a7f67bbd37",
-  "manifest.json": "19c11596be7f78c3bdd0eb6c381aaf2094f9f7074f39fcca9acacce51d6daf92",
+  "manifest.json": "823abede7043a770f80dd4178a1983fa5dcc4b540398b86553afe70b11639063",
   "market-entry.css": "6781757c7a3ba52754f619c5f826d3a06e8c3151400f05cf02b2a743433028c8",
   "market-entry.js": "4bc8f27750da6f5c0310ea3e56461ddfa4afb9e975112c3e63bafcda7888354d",
   "market-runner.html": "6621f5becc98f2e21538916896c48686da64206798d2aef26373fa8a577aec0b",
@@ -50,13 +50,13 @@
   "vendor/monero-full-0.11.16.js": "2e53c27e4518c5e59ae9f6378550cd00c68bb0221d8ee751bd0a12cc39263c3e",
   "vendor/monero.worker.js.LICENSE.txt": "b56b6cbccbd5a0370d840ea4000f0267499febfdf00897d50e948aceb71d5d87",
   "vendor/mordinals.wasm": "b892485aa396a28d0f8f71210ba64423166419ffc71454a2f26dbc10b6435390",
-  "vendor/mordinals.worker.js": "ffcd4bea27fe89b3ce5dc7c01d5654bc18bb7824fee906add47aa35aa38dc52a",
+  "vendor/mordinals.worker.js": "3d67ffed029651490b6bd629fe4e0d97a79f78a6a3185ed6f7829a495b94eb46",
   "vendor/native-carrier-guard.js": "230bb32be62d0447a2fbd851661399bdd89adaa01f6b068deab347802f40ddc9",
   "vendor/native-carrier-transaction.js": "de9b9e92118d5abb66cc1d893364d3fcab4dbb9d7ab5220088cc100e6991d2b3",
   "vendor/native.worker.js": "86af0e2ecda2f005fe5f610bba081f7b9954cecfa64f5be571b6cd343d11ea6f",
   "vendor/parameters-manifest.json": "1b1a27dcb1c4b3d93e4b38963c0b32595e44362a86296aa9445f468a51f1841b",
   "vendor/private-claim.worker.js": "d896b51fe12fa19612c6b95377ebf9a497de3e458a4c2637ac50c126a78ead79",
-  "vendor/private-holder.worker.js": "dd20aebf0f960db867f921f628fdcb51503e8e3c27b59e6ece89ad69b9b5915b",
+  "vendor/private-holder.worker.js": "8d7bb858be07437e2e0753c1a3453d92f47a74d3c71288949c3d8a8efdc5c293",
   "vendor/transfer.worker.js": "5cd4fd08bb5ea89c2efd216cd5628aeb4f88155b58cd9ecae8278e397b0a8de7"
  }
 }

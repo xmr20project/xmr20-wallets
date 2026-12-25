@@ -6,13 +6,13 @@
 //   holder.wasm, parameters-manifest.json                the holder engine and its mainnet parameter manifest
 //   native.worker.js and its three helpers, keys.worker.js   the Monero worker, copied from engine/monero/runtime/
 //   monero-0.11.16.js, monero-full-0.11.16.js             the Monero library (npm package monero-ts 0.11.16)
-// It then compares every file with the one installed in XMR20 Wallet 0.1.175 and writes dist/HASHES.json.
+// It then compares every file with the one installed in XMR20 Wallet 0.1.176 and writes dist/HASHES.json.
 import {readFile,writeFile,mkdir,copyFile,rm} from 'node:fs/promises';import {createHash} from 'node:crypto';import {join,dirname} from 'node:path';
 import {createRequire} from 'node:module';
 import {plainInteropPlugin} from './shared/build-tools/commonjs-interop.mjs';
 const here=import.meta.dirname,dist=join(here,'dist'),require=createRequire(join(here,'package.json'));
 const sha=b=>createHash('sha256').update(b).digest('hex');
-// The files installed in XMR20 Wallet 0.1.175 (extension folder vendor/).
+// The files installed in XMR20 Wallet 0.1.176 (extension folder vendor/).
 //   holder.wasm               the engine xmr20-holder-wasm 0.0.7-address-moves with fast start, sign to trade and open tokens, built
 //                             with the mainnet start blocks 3,796,100 (market), 3,797,288 (address moves), 3,797,400 (trades) and
 //                             3,812,510 (open tokens); the version string stays 0.0.7 so saved scan progress resumes. The build
@@ -24,7 +24,7 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 //                             passes once a sync is under way, account-0 balances and a fresh receive subaddress.
 //   native-carrier-guard.js   the coin guard, which also reads XMR721 burn claims.
 export const INSTALLED={
- 'private-holder.worker.js':'dd20aebf0f960db867f921f628fdcb51503e8e3c27b59e6ece89ad69b9b5915b',
+ 'private-holder.worker.js':'8d7bb858be07437e2e0753c1a3453d92f47a74d3c71288949c3d8a8efdc5c293',
  'private-claim.worker.js':'d896b51fe12fa19612c6b95377ebf9a497de3e458a4c2637ac50c126a78ead79',
  'holder.wasm':'55947ac319b26eab137907b6520ea2733fe43a188658ed98fcfbd97b1ba320af',
  'parameters-manifest.json':'1b1a27dcb1c4b3d93e4b38963c0b32595e44362a86296aa9445f468a51f1841b',
@@ -62,7 +62,7 @@ export async function buildEngine({out=dist,quiet=false}={}){
  const files={},differs=[];
  for(const f of Object.keys(INSTALLED)){files[f]=sha(await readFile(join(out,f)));if(files[f]!==INSTALLED[f])differs.push(f);}
  await writeFile(join(out,'HASHES.json'),JSON.stringify({sameAsInstalled:differs.length===0,differs,files},null,1)+'\n');
- if(!quiet)console.log(differs.length?`Engine built in ${out}. These files differ from XMR20 Wallet 0.1.175: ${differs.join(', ')}`:`Engine built in ${out}. All ${Object.keys(files).length} files match XMR20 Wallet 0.1.175 byte for byte.`);
+ if(!quiet)console.log(differs.length?`Engine built in ${out}. These files differ from XMR20 Wallet 0.1.176: ${differs.join(', ')}`:`Engine built in ${out}. All ${Object.keys(files).length} files match XMR20 Wallet 0.1.176 byte for byte.`);
  return {files,differs};
 }
 if(process.argv[1]===import.meta.filename)await buildEngine();

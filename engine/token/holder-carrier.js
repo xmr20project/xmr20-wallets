@@ -85,11 +85,11 @@ export function createCarrierBuilder({engine,rpc,fetch:f=globalThis.fetch,onProg
   const reason=r.reason||r.status||'rejected';return {ok:false,status:r.status,reason,doubleSpend:Boolean(r.double_spend),invalidInput:Boolean(r.invalid_input),lowMixin:Boolean(r.low_mixin),tooBig:Boolean(r.too_big),feeTooLow:Boolean(r.fee_too_low),notRelayed:Boolean(r.not_relayed)};}
  async function inPool(txid){const p=await other('/get_transaction_pool_hashes',{});return (p.tx_hashes||[]).includes(txid);}
  // Does the daemon know this transaction (pool or chain)? Used BEFORE any retry of an uncertain broadcast: a lost reply does
- // not mean a lost transaction. {known:false} only when the daemon positively reports the hash as missing.
- async function lookup(txid){const r=await other('/get_transactions',{txs_hashes:[txid],decode_as_json:false,prune:true});
-  const t=(r.txs||[]).find(x=>x.tx_hash===txid)||(r.txs||[])[0]||null;
-  if(!t)return {known:false,inPool:false,blockHeight:null,confirmations:0,status:r.status||null};
-  return {known:true,inPool:Boolean(t.in_pool),blockHeight:t.in_pool?null:(t.block_height??null),confirmations:t.in_pool?0:Number(t.confirmations??0),status:r.status||null};}
+ // not mean a lost transaction. {known:false} only when the daemon positively reports the hash as missing; a refused or
+ // incomplete answer is an error (askTransactions), which every caller treats as "not known yet" and asks again later.
+ async function lookup(txid){const t=(await askTransactions(other,[txid],{decode_as_json:false,prune:true})).find(x=>x.tx_hash===txid);
+  if(!t)return {known:false,inPool:false,blockHeight:null,confirmations:0,status:'OK'};
+  return {known:true,inPool:Boolean(t.in_pool),blockHeight:t.in_pool?null:(t.block_height??null),confirmations:t.in_pool?0:Number(t.confirmations??0),status:'OK'};}
  // Publish with LOST-REPLY recovery. A transport failure (connection reset, timeout) after the blob left the wallet is an
  // UNCERTAIN outcome, not a refusal: the daemon may hold the transaction. The wallet first asks the daemon whether it knows
  // the txid; only if the daemon positively does not, the SAME blob is re-sent (never a new carrier, never a second fee).
@@ -118,6 +118,18 @@ export function createDistributionStore(key){if(typeof indexedDB==='undefined')r
  const use=async(mode,fn)=>{const db=await open();try{return await new Promise((ok,no)=>{const t=db.transaction('d',mode),q=fn(t.objectStore('d'));t.oncomplete=()=>ok(q.result);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error);});}finally{db.close();}};
  return {load:async()=>{const v=await use('readonly',s=>s.get(key));return v&&v.values instanceof Uint32Array?v:null;},
   save:async kept=>{if(kept.values.some(v=>!(v>=0&&v<=0xffffffff)))return;await use('readwrite',s=>s.put({start:kept.start,tip:kept.tip,values:Uint32Array.from(kept.values)},key));}};}
+// Transactions from a Monero node (/get_transactions), checked. A busy or restricted node can answer HTTP 200 with another status
+// and no transactions, or leave some out; taken as it stands, that says "not on the chain" about transactions that are. The answer
+// counts only when its status is OK and every id asked for is in `txs` or in `missed_tx`. Anything else throws an error with
+// `refused` set: the node did not say, so nothing may be concluded from it.
+// `post(path, body)` sends the request and returns the parsed reply. Returns the transactions the node has (chain or pool).
+export async function askTransactions(post,ids,options={}){
+ const r=await post('/get_transactions',{txs_hashes:ids,...options}),txs=Array.isArray(r?.txs)?r.txs:[];
+ const refuse=why=>{throw Object.assign(Error('The Monero node did not answer about '+(ids.length===1?'a transaction':ids.length+' transactions')+': '+why),{refused:true});};
+ if(r?.status!=='OK')refuse(String(r?.status||'no status').slice(0,120));
+ const told=new Set([...txs.map(t=>t?.tx_hash),...(Array.isArray(r.missed_tx)?r.missed_tx:[])]),left=ids.filter(id=>!told.has(id)).length;
+ if(left)refuse(left+' left out of the reply');
+ return txs;}
 export const PICONERO=1_000_000_000_000n;
 // FIX (review L2): EXACT piconero-derived text (up to twelve decimals, only trailing zeros removed) — used for every fee shown on
 // approval screens and journals. xmrApprox is the compact six-decimal display and is always labelled as approximate.

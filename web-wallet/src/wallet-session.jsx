@@ -6,6 +6,7 @@ import bs58 from 'bs58';
 import {request,authRequest,setLaunchSession,walletSessionSlot} from './launch-api.js';
 import {savedNativeRestoreHeight,saveNativeRestoreHeight} from '../../engine/monero/native-wallet-client.js';
 import {moneroWalletVault} from './monero-wallet-vault.js';
+import {signInText} from './sign-in-text.js';
 const Context=createContext(null),SLOT=walletSessionSlot;
 const readSolBalance=createPublicBalanceReader({endpoints:['/api/bridge-solana-read','https://solana-rpc.publicnode.com']});
 export const useWallet=()=>useContext(Context);
@@ -19,7 +20,7 @@ function LiveWalletProvider({children}){
   const injected=kind==='phantom'?window.phantom?.solana:window.solflare;if(!injected)throw Error(`Install ${kind==='phantom'?'Phantom':'Solflare'} and return here.`);
   const address=await connectForThisTab(injected,restore);if(!address)return;let login,restoredAccount;
   if(restore){if(address!==restore.wallet)throw Error('Wallet changed. Sign in again.');login=restore;restoredAccount=await request('account',{},login.token);}
-  else{setConnectionStep('Preparing wallet sign-in…');const c=await authRequest('challenge',{wallet:address});if(revision!==epoch.current)return;setConnectionStep('Approve the sign-in message in your wallet…');const signed=await injected.signMessage(new TextEncoder().encode(c.message),'utf8');if(revision!==epoch.current||injected.publicKey?.toBase58()!==address)throw Error('Wallet changed.');setConnectionStep('Verifying your wallet…');login=await authRequest('signin',{challenge:c.challenge,signature:bs58.encode(signed.signature||signed)});}
+  else{setConnectionStep('Preparing wallet sign-in…');const c=await authRequest('challenge',{wallet:address});if(revision!==epoch.current)return;setConnectionStep('Approve the sign-in message in your wallet…');const signed=await injected.signMessage(new TextEncoder().encode(signInText(c.message,address)),'utf8');if(revision!==epoch.current||injected.publicKey?.toBase58()!==address)throw Error('Wallet changed.');setConnectionStep('Verifying your wallet…');login=await authRequest('signin',{challenge:c.challenge,signature:bs58.encode(signed.signature||signed)});}
   if(revision!==epoch.current)return;
   setLaunchSession(login.token);setToken(login.token);balanceRevision.current++;setSolBalance(null);setBalanceError('');setOwner(address);setPair(null);setLoaded(false);
   const p={kind,address,stillConnected:()=>stillConnected(injected,address),assertCurrent:()=>{if(revision!==epoch.current||injected.publicKey?.toBase58()!==address)throw Error('Wallet changed. Sign in again.');},publicKey:injected.publicKey,on:injected.on?.bind(injected),removeListener:injected.removeListener?.bind(injected),signMessage:async message=>{if(revision!==epoch.current||injected.publicKey?.toBase58()!==address)throw Error('Wallet changed. Sign in again.');const result=await injected.signMessage(message,'utf8');if(revision!==epoch.current||injected.publicKey?.toBase58()!==address)throw Error('Wallet changed. Sign in again.');return result;},signTransaction:async tx=>{if(revision!==epoch.current||injected.publicKey?.toBase58()!==address)throw Error('Wallet changed. Sign in again.');return injected.signTransaction(tx);}};
