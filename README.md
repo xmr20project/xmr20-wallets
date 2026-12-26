@@ -66,6 +66,15 @@ background runner); the live page offers the site's own wallet.
 
 The settlement is experimental and has not had an independent security review. Trade small amounts.
 
+## What's new in Chrome extension 0.1.180 (26 December 2026)
+
+- **Activity lists bridges**, in both directions, with their status and links. Earlier ones are read from the public ledger.
+- **Activity, Explore and Settings** have a new layout: grouped cards in the grey of the home screen, with shorter texts.
+- Boxes that were brown are grey, and token addresses are shown in full.
+- **Receive** always shows both Monero addresses. The one for payments says when it is still waiting for the scan.
+- **Swaps to XMR work again.** wxmr.io updated its bridge program on 26 December; the wallet checked for the older version and
+  refused SOL → XMR and wXMR → XMR.
+
 ## What's new in Chrome extension 0.1.179 (26 December 2026)
 
 - **The new bridge: payouts need two signatures**, the bridge's and one by a canister on the Internet Computer. It was checked by
@@ -74,7 +83,8 @@ The settlement is experimental and has not had an independent security review. T
   into the wallet: a deposit goes only to the one that holds the token's reserve, whatever the bridge's server answers.
 - **From Monero block 3,837,300 a bridge credit counts only with two signatures.** Update before that block: older versions do
   not show tokens bridged after it.
-- **The bridge fees will go up** to 0.005 SOL to Monero and 0.003 SOL back. Until then the present fees apply; the wallet always shows the fee before you approve.
+- **The bridge fees went up** on 26 December: 0.005 SOL to Monero and 0.003 SOL back. The wallet always shows the fee before
+  you approve.
 - **The terminal wallet 0.5.4** has the same changes.
 
 ## What's new in Chrome extension 0.1.178 (26 December 2026)
@@ -292,7 +302,7 @@ Since 0.1.145:
 The [Releases page](https://github.com/xmr20project/xmr20-wallets/releases) has files you can use without building
 anything:
 
-- **`XMR20-Wallet-0.1.179.zip`**: the Chrome extension as released. Unzip it and load it in
+- **`XMR20-Wallet-0.1.180.zip`**: the Chrome extension as released. Unzip it and load it in
   `chrome://extensions` ([step-by-step guide](INSTALL.md)).
 - **`xmr20-cli-0.5.4.zip`**: the terminal wallet with its engine already built. You need Node.js 22, then
   `npm install`, `npm run setup` and `./xmr20` ([steps](cli/README.md#ready-made-download)).

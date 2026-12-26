@@ -1,0 +1,74 @@
+/* Activity, Explore and Settings: grouped neutral cards like the home screen's rows. */
+.wallet-page{padding-top:4px;padding-bottom:18px}
+.page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 6px}
+.page-head .page-title{margin:0;font-size:24px;color:var(--home-text)}
+.page-head .icon-btn{width:38px;height:38px;padding:0;display:grid;place-items:center;border-radius:50%;background:var(--home-row);border:1px solid var(--home-line);color:#c9c9cd}
+.page-head .icon-btn svg{width:17px;height:17px}
+.page-label{margin:20px 4px 8px;font-size:12.5px;font-weight:600;color:var(--home-muted);letter-spacing:0}
+.page-card{background:var(--home-row);border:1px solid var(--home-line);border-radius:18px;overflow:hidden}
+.page-card>*+*{border-top:1px solid var(--home-line)}
+.page-foot{margin-top:20px}
+.page-note{margin:12px 4px 0;font-size:12px;line-height:1.5;color:var(--home-muted)}
+.page-version{margin:20px 0 4px;text-align:center;font-size:12px;color:#77777c}
+.page-empty{display:grid;gap:5px;justify-items:center;margin-top:18px;padding:34px 20px;text-align:center;border-radius:18px;background:var(--home-row);border:1px solid var(--home-line)}
+.page-empty strong{font-size:15px;font-weight:600;color:var(--home-text)}
+.page-empty span{font-size:12.5px;line-height:1.5;color:var(--home-muted)}
+.act-row{display:flex;gap:12px;padding:13px 14px}
+.act-icon,.set-icon{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#29292b;color:#e6e6e8}
+.act-icon svg,.set-icon svg{width:17px;height:17px}
+.act-main{flex:1;min-width:0}
+.act-line{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.act-line strong{font-size:14px;font-weight:600;line-height:1.35;color:var(--home-text)}
+.act-line strong:first-child{flex:none}
+.act-line .act-value{text-align:right;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.act-sub{margin-top:3px;font-size:12.5px;line-height:1.4;color:var(--home-muted)}
+.act-status.done{color:#7fce97}.act-status.wait{color:#f0b27d}.act-status.warn{color:#ff9384}
+.act-ref{margin-top:4px;font-size:11px;line-height:1.5;color:#77777c;overflow-wrap:anywhere}
+.act-links{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px}
+.act-links a,.act-links button{display:inline-flex;align-items:center;gap:4px;padding:0;background:none;color:#c9c9cd;font-size:12px;font-weight:550}
+.act-links a:hover{color:#fff}.act-links svg{width:12px;height:12px}.act-links .wx-cancel{color:var(--orange)}
+.set-row{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:11px 14px;margin:0;border-radius:0;background:none;color:var(--home-text);text-align:left;font-size:14px}
+button.set-row,a.set-row,summary.set-row{cursor:pointer}
+button.set-row:hover,a.set-row:hover,summary.set-row:hover{background:var(--home-row-hover);filter:none}
+button.set-row:focus-visible,a.set-row:focus-visible,summary.set-row:focus-visible{outline-offset:-3px;border-radius:16px}
+.set-text{flex:1;min-width:0;display:block}
+.set-text strong{display:block;font-size:14px;font-weight:600;line-height:1.35;color:var(--home-text)}
+.set-text small{display:block;margin-top:2px;font-size:12px;font-weight:400;line-height:1.4;color:var(--home-muted);overflow-wrap:anywhere}
+.set-go{flex:none;color:#6d6d72}.set-go svg{width:16px;height:16px;display:block}
+.wallet-page select,.wallet-page input{background-color:#111112;border:1px solid #2f2f32;border-radius:12px;color:var(--home-text);font-size:13px}
+.set-choice select{flex:none;width:auto;max-width:150px;margin:0;padding:9px 34px 9px 12px;cursor:pointer}
+.wallet-page label.set-text{margin:0}
+.set-field{display:block;padding:13px 14px 14px}
+.set-field select,.set-field input{margin-top:10px;padding:12px}
+.set-buttons .secondary{background:#2d2d30}.set-buttons .secondary:hover{background:#353538}
+.set-buttons{display:grid;gap:8px;margin-top:10px}
+.set-more summary{list-style:none}.set-more summary::-webkit-details-marker{display:none}
+.set-more .set-go svg{transition:transform .15s ease}.set-more[open] .set-go svg{transform:rotate(90deg)}
+.set-more p{margin:0;padding:0 16px 12px;font-size:12.5px;line-height:1.55;color:#a9a9ad}
+.page-search{position:relative;margin:12px 0 14px}
+.page-search svg{position:absolute;left:14px;top:50%;width:17px;height:17px;transform:translateY(-50%);color:var(--home-muted);pointer-events:none}
+.page-search .search{margin:0;padding:13px 14px 13px 42px;border-radius:14px;background:var(--home-row);border-color:var(--home-line)}
+.token-card{padding:14px;display:grid;gap:12px}
+.token-card>*+*{border-top:0}
+.token-top{display:flex;align-items:center;gap:12px;min-width:0}
+.token-usd{flex:none;text-align:right;font-size:14px;font-weight:500;color:var(--home-text)}
+.token-usd small{display:block;margin-top:2px;font-size:11.5px;color:var(--home-muted)}
+.token-card .token-mint{padding-top:11px;border-top:1px solid var(--home-line)}
+.token-mint span{display:block;font-size:12px;color:var(--home-muted)}
+.token-mint code{display:block;margin-top:4px;font-size:11.5px;line-height:1.55;color:#c9c9cd;overflow-wrap:anywhere;user-select:all}
+.token-card .proof-link svg{width:12px;height:12px}
+@media(prefers-reduced-motion:reduce){.set-more .set-go svg{transition:none}}
+
+/* Every other box outside pop-up windows: neutral grey instead of brown. */
+.notice{background:#1c1c1d;border:1px solid #262628;border-radius:14px;padding:12px 14px;color:#c4c4c8;font-size:12px}
+.secondary{background:#232324;color:#f2f2f3;border-radius:14px}
+.secondary:hover{background:#2b2b2d;filter:none}
+.empty{border:1px solid #262628;background:#1a1a1b;border-radius:16px;color:#8e8e93}
+.pending-card{background:#1c1c1d;border-color:#262628;border-radius:18px}
+.pending-card .pending-transfer{color:#a9a9ad}
+.receipt{border-color:#262628}
+.address{background:#1c1c1d;border-color:#262628;border-radius:14px;color:#e9e9eb}
+.valuation{background:#1c1c1d;border-color:#262628;border-radius:14px}
+.top,.bottom{border-color:#1f1f21}
+.wallet-page .subtle{color:var(--home-muted);font-size:12px}
+.rx-card .rx-wait{color:var(--home-muted)}

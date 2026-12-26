@@ -26,8 +26,7 @@ dialog:has(.pf-screen) .modal-body{padding-bottom:4px}
 .pf-card small{font-size:9.5px;color:#7f776f;line-height:1.45}
 .pf-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;font-weight:650;color:#d3c5b7;letter-spacing:.1px}
 .pf-copy{background:#2a241e;color:var(--orange);border-radius:999px;font-size:10px;font-weight:650;padding:5px 11px;flex:none}
-.pf-addr{font-size:10px;padding:9px 10px;line-height:1.5;max-height:64px;overflow:hidden}
-.pf-addr.small{max-height:48px}
+.pf-addr{font-size:10px;padding:9px 10px;line-height:1.5}
 .pf-inline{flex-direction:row;justify-content:space-between;align-items:center;font-size:11.5px;color:#cdbfb1}
 .pf-inline strong{color:#f3e8dc;font-weight:650}
 .pf-fee-line{margin:0;font-size:11px;color:#d9ccbf;line-height:1.5}
@@ -67,8 +66,6 @@ dialog:has(.pf-screen) #progress:not(:empty){background:#1a1714;border:1px solid
 .pf-badge.done{background:#17241a;color:#8fd19e}
 .pf-badge.wait{background:#2a2015;color:#f0b27d}
 /* refinements after the first preview */
-.pf-addr{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;max-height:none;overflow:hidden}
-.pf-addr.small{-webkit-line-clamp:2}
 .coin.pf-coin-row{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:50%;background:radial-gradient(circle at 30% 28%,#ffad7a,#ff813d 55%,#d8601f);overflow:hidden}
 .coin.pf-coin-row span{color:#1a0d05;font-weight:800;font-size:9px;letter-spacing:0;line-height:1}
 .pf-row.pf-row-big{margin:4px 0 10px;padding-bottom:10px;border-bottom:1px solid #2c241c}
