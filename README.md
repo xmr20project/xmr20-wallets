@@ -66,6 +66,12 @@ background runner); the live page offers the site's own wallet.
 
 The settlement is experimental and has not had an independent security review. Trade small amounts.
 
+## What's new in Chrome extension 0.1.181 (27 December 2026)
+
+- **The two-signature rule for bridge credits starts earlier: from Monero block 3,836,900** instead of 3,837,300. Update before you
+  use the bridge again: 0.1.179 and 0.1.180 still have the later block and can show a wrong balance for tokens bridged in between.
+- **The terminal wallet 0.5.5** has the same change.
+
 ## What's new in Chrome extension 0.1.180 (26 December 2026)
 
 - **Activity lists bridges**, in both directions, with their status and links. Earlier ones are read from the public ledger.
@@ -81,7 +87,7 @@ The settlement is experimental and has not had an independent security review. T
   AI only, not by an outside auditor, and the project can still change it. Tokens move to it one after the other.
 - **For each deposit and return the wallet asks Solana which bridge holds the token.** The addresses of both bridges are built
   into the wallet: a deposit goes only to the one that holds the token's reserve, whatever the bridge's server answers.
-- **From Monero block 3,837,300 a bridge credit counts only with two signatures.** Update before that block: older versions do
+- **From a set Monero block on a bridge credit counts only with two signatures** (3,836,900 since 0.1.181). Older versions do
   not show tokens bridged after it.
 - **The bridge fees went up** on 26 December: 0.005 SOL to Monero and 0.003 SOL back. The wallet always shows the fee before
   you approve.
@@ -302,9 +308,9 @@ Since 0.1.145:
 The [Releases page](https://github.com/xmr20project/xmr20-wallets/releases) has files you can use without building
 anything:
 
-- **`XMR20-Wallet-0.1.180.zip`**: the Chrome extension as released. Unzip it and load it in
+- **`XMR20-Wallet-0.1.181.zip`**: the Chrome extension as released. Unzip it and load it in
   `chrome://extensions` ([step-by-step guide](INSTALL.md)).
-- **`xmr20-cli-0.5.4.zip`**: the terminal wallet with its engine already built. You need Node.js 22, then
+- **`xmr20-cli-0.5.5.zip`**: the terminal wallet with its engine already built. You need Node.js 22, then
   `npm install`, `npm run setup` and `./xmr20` ([steps](cli/README.md#ready-made-download)).
 - **`SHA256SUMS.txt`**: each file's fingerprint, so you can check that your download is complete and unchanged.
 

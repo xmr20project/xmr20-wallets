@@ -18,7 +18,7 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 //                             with the mainnet start blocks 3,796,100 (market), 3,797,288 (address moves), 3,797,400 (trades),
 //                             3,812,510 (open tokens) and 3,835,656 (payment tie); the version string stays 0.0.7 so saved scan progress resumes. The build
 //                             machine's home folder in its panic-message paths is a placeholder (holder-wasm/README.md).
-//                             Since 0.1.179 also 3,837,300 (bridge credits need two signatures).
+//                             Since 0.1.181 also 3,836,900 (bridge credits need two signatures; 0.1.179 and 0.1.180: 3,837,300).
 //                             Since 0.1.175 a token id that is not a field element is a malformed record (core/src/lib.rs).
 //   private-holder.worker.js  the token worker: market operations, open tokens, the batched block download and the Mordinal coin
 //                             guard (token/mordinal-coin-guard.js ahead of the bundle).
@@ -28,7 +28,7 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 export const INSTALLED={
  'private-holder.worker.js':'2747ddae040d61afec414a8cb968bc42fe141b37c0c53f018075b7fa9280fd8d',
  'private-claim.worker.js':'f076c7f266dcf33233701381fa1eb9c07c41e20c9ea8981f7b524ed58241ff67',
- 'holder.wasm':'1620c1ef6075982cbf58fcf052918135832a6027dc765579c104266e4e96b002',
+ 'holder.wasm':'5c5d20e4fe464594badbc5ba2af7343d309bf59d12427aaaf8934bbd321456c7',
  'parameters-manifest.json':'1b1a27dcb1c4b3d93e4b38963c0b32595e44362a86296aa9445f468a51f1841b',
  'native.worker.js':'86af0e2ecda2f005fe5f610bba081f7b9954cecfa64f5be571b6cd343d11ea6f',
  'native-carrier-guard.js':'230bb32be62d0447a2fbd851661399bdd89adaa01f6b068deab347802f40ddc9',
