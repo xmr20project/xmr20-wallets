@@ -6,17 +6,19 @@
 //   holder.wasm, parameters-manifest.json                the holder engine and its mainnet parameter manifest
 //   native.worker.js and its three helpers, keys.worker.js   the Monero worker, copied from engine/monero/runtime/
 //   monero-0.11.16.js, monero-full-0.11.16.js             the Monero library (npm package monero-ts 0.11.16)
-// It then compares every file with the one installed in XMR20 Wallet 0.1.178 and writes dist/HASHES.json.
+// It then compares every file with the one installed in XMR20 Wallet 0.1.179 and writes dist/HASHES.json.
 import {readFile,writeFile,mkdir,copyFile,rm} from 'node:fs/promises';import {createHash} from 'node:crypto';import {join,dirname} from 'node:path';
 import {createRequire} from 'node:module';
 import {plainInteropPlugin} from './shared/build-tools/commonjs-interop.mjs';
+import {NEW_BRIDGE,newBridgeFaults,creditRule} from './token/new-bridge.js';import {BRIDGE} from './token/bridge-checks.js';
 const here=import.meta.dirname,dist=join(here,'dist'),require=createRequire(join(here,'package.json'));
 const sha=b=>createHash('sha256').update(b).digest('hex');
-// The files installed in XMR20 Wallet 0.1.178 (extension folder vendor/).
+// The files installed in XMR20 Wallet 0.1.179 (extension folder vendor/).
 //   holder.wasm               the engine xmr20-holder-wasm 0.0.7-address-moves with fast start, sign to trade and open tokens, built
 //                             with the mainnet start blocks 3,796,100 (market), 3,797,288 (address moves), 3,797,400 (trades),
 //                             3,812,510 (open tokens) and 3,835,656 (payment tie); the version string stays 0.0.7 so saved scan progress resumes. The build
 //                             machine's home folder in its panic-message paths is a placeholder (holder-wasm/README.md).
+//                             Since 0.1.179 also 3,837,300 (bridge credits need two signatures).
 //                             Since 0.1.175 a token id that is not a field element is a malformed record (core/src/lib.rs).
 //   private-holder.worker.js  the token worker: market operations, open tokens, the batched block download and the Mordinal coin
 //                             guard (token/mordinal-coin-guard.js ahead of the bundle).
@@ -24,9 +26,9 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 //                             passes once a sync is under way, account-0 balances and a fresh receive subaddress.
 //   native-carrier-guard.js   the coin guard, which also reads XMR721 burn claims.
 export const INSTALLED={
- 'private-holder.worker.js':'8d7bb858be07437e2e0753c1a3453d92f47a74d3c71288949c3d8a8efdc5c293',
+ 'private-holder.worker.js':'2747ddae040d61afec414a8cb968bc42fe141b37c0c53f018075b7fa9280fd8d',
  'private-claim.worker.js':'f076c7f266dcf33233701381fa1eb9c07c41e20c9ea8981f7b524ed58241ff67',
- 'holder.wasm':'a22534e7e0f7e5c0dca5f7df5d3207a51fb37101320fc806f7f0167d12217a05',
+ 'holder.wasm':'1620c1ef6075982cbf58fcf052918135832a6027dc765579c104266e4e96b002',
  'parameters-manifest.json':'1b1a27dcb1c4b3d93e4b38963c0b32595e44362a86296aa9445f468a51f1841b',
  'native.worker.js':'86af0e2ecda2f005fe5f610bba081f7b9954cecfa64f5be571b6cd343d11ea6f',
  'native-carrier-guard.js':'230bb32be62d0447a2fbd851661399bdd89adaa01f6b068deab347802f40ddc9',
@@ -46,7 +48,18 @@ export const marketDefine={__XMR20_MONERO_MARKET__:JSON.stringify('https://xmr20
  __XMR20_MONERO_MARKET_PARAMS__:JSON.stringify('https://api.xmr20.org/api/private-bridge')};
 export async function holderDefine(){const manifest=await readFile(join(here,'token/parameters-manifest.json'));
  return {__PARAMS_MANIFEST_SHA256__:JSON.stringify(sha(manifest)),__XMR20_MAINNET_PILOT__:'true',__XMR20_SCAN_LOOKAHEAD__:'12',...marketDefine};}
+// No wallet is built without the new bridge's values (token/new-bridge.js), or with an engine that was built with another rule for
+// credits with two signatures. The extension, the website wallet and the CLI all build through here.
+export async function requireNewBridge(values=NEW_BRIDGE,wasm=null){
+ const faults=newBridgeFaults(values,BRIDGE.operator);
+ if(faults.length)throw Error('The new bridge\'s values are missing or wrong in engine/token/new-bridge.js: '+faults.join(', ')+'. This wallet must not be built or published before they exist.');
+ const {instance:{exports:x}}=await WebAssembly.instantiate(wasm??await readFile(join(here,'holder-wasm/holder.wasm')),{env:{xmr20_random:()=>1}});x.xmr20_init();
+ const q=new TextEncoder().encode('{"op":"version"}'),p=x.xmr20_alloc(q.length);new Uint8Array(x.memory.buffer,p,q.length).set(q);const n=x.xmr20_call(p,q.length);
+ const says=JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer,x.xmr20_out_ptr(),n))).result?.cosignedCredits??'no rule';
+ if(says!==creditRule(values))throw Error(`holder.wasm was built with ${says==='no rule'?says:'the rule '+says} for credits with two signatures; engine/token/new-bridge.js says ${creditRule(values)}. Build it with XMR20_COSIGNED_CREDITS_MAINNET set to that (holder-wasm/README.md).`);
+}
 export async function buildEngine({out=dist,quiet=false}={}){
+ await requireNewBridge();
  const {build}=require('esbuild');
  await rm(out,{recursive:true,force:true});await mkdir(out,{recursive:true});
  await build({...workerOptions,entryPoints:[join(here,'token/private-holder.worker.js')],outfile:join(out,'private-holder.worker.js'),define:await holderDefine(),
@@ -62,7 +75,7 @@ export async function buildEngine({out=dist,quiet=false}={}){
  const files={},differs=[];
  for(const f of Object.keys(INSTALLED)){files[f]=sha(await readFile(join(out,f)));if(files[f]!==INSTALLED[f])differs.push(f);}
  await writeFile(join(out,'HASHES.json'),JSON.stringify({sameAsInstalled:differs.length===0,differs,files},null,1)+'\n');
- if(!quiet)console.log(differs.length?`Engine built in ${out}. These files differ from XMR20 Wallet 0.1.178: ${differs.join(', ')}`:`Engine built in ${out}. All ${Object.keys(files).length} files match XMR20 Wallet 0.1.178 byte for byte.`);
+ if(!quiet)console.log(differs.length?`Engine built in ${out}. These files differ from XMR20 Wallet 0.1.179: ${differs.join(', ')}`:`Engine built in ${out}. All ${Object.keys(files).length} files match XMR20 Wallet 0.1.179 byte for byte.`);
  return {files,differs};
 }
 if(process.argv[1]===import.meta.filename)await buildEngine();

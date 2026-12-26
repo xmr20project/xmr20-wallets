@@ -1,4 +1,4 @@
-# XMR20 terminal wallet (CLI) — 0.5.3
+# XMR20 terminal wallet (CLI) — 0.5.4
 
 A wallet you use by typing commands. It runs the **same engine** as the Chrome extension and xmr20.org
 ([`../engine`](../engine)), inside a private headless Chromium that has no window, no extensions and no website.
@@ -21,7 +21,7 @@ Every send shows a review: amount, recipient, network fee, and bridge fees if an
 
 ## Ready-made download
 
-If you don't want the whole repository, download **`xmr20-cli-0.5.3.zip`** from the
+If you don't want the whole repository, download **`xmr20-cli-0.5.4.zip`** from the
 [latest release](https://github.com/xmr20project/xmr20-wallets/releases/latest): the CLI with its engine files already built. With Node.js
 22.12 or newer installed:
 
@@ -165,7 +165,8 @@ it also holds your saved operations and scan progress.
   - the XMR20 private bridge and its Monero node at `api.xmr20.org`, through the loopback server, without a browser
     Origin header
 
-  Everything else is blocked. The SOL balance shown before a bridge fee is read from `solana-rpc.publicnode.com`.
+  Everything else is blocked. The SOL balance shown before a bridge fee, and which bridge holds
+  a token, are read from `solana-rpc.publicnode.com` by the CLI itself.
 - **Your keys.** The wallet file (`wallet.json`) is encrypted with your password (scrypt + AES-256-GCM). Its folder is
   readable only by you. Phrases, keys and passwords are never command arguments, environment variables or log lines.
 
@@ -181,6 +182,11 @@ npm run check:readonly -- /path/to/test-account.json   # read-only mainnet sync 
 `check:readonly` imports a throwaway account into a temporary folder, syncs XMR and XMR20, and prints the balances. It
 never approves, signs or sends anything, and never prints keys. Opening the token wallet publishes the account's signed
 address-book entry to the bridge, as every wallet does when it opens.
+
+## Changes in 0.5.4
+
+0.5.4 copies the engine files of wallet 0.1.179: it knows the new bridge, whose payouts need two signatures, and asks Solana which
+bridge holds a token before each deposit and return.
 
 ## Changes in 0.5.3
 

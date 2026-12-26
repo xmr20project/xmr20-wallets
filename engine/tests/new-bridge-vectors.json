@@ -1,0 +1,407 @@
+{
+ "note": "Honest answers of the new bridge, made by its own code. Throw-away keys.",
+ "values": {
+  "canister": "FR5pWwinRBn35GNhg7bsvw8Q13kRept2pm561DwZCQzT",
+  "recovery": "4Yk9HoDSfJv9QcmJbLcXdWVgS7nfvdUqiVcvbSu8VBru",
+  "creditsFrom": 3999000,
+  "creditKey": "12a41592c8b7c17d4059e7b29b61e8ff96c7415f2f803348f2f017e05b9ea1da"
+ },
+ "cases": {
+  "moved": {
+   "name": "XMR20, moved to the new bridge",
+   "mint": "Cy5TzDyJ4mo6MBAbpwUcAgdfNiXYKrYUPrvhPGVU6XMR",
+   "decimals": 6,
+   "tokenProgram": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+   "signers": "34b4d9043156cb6dcf0beb0a2949b7559c940d2bcb6dbe8c53a9b30278e3a7468cc0d30fbcb5e0d778523568d64aed0e669c3c6d73a9210bbfe8b4dbe4a960f5d62f016a1efd1e4fdf793eb42cd84471e1ba9f0cf04d1287b5cc71f616287cb8",
+   "oldPolicy": "4CewxDy2ee7d5Cxey4RN4naCurfa4iJoPmhYbyTognGc",
+   "policy": "AwSnSNXFLni2M4wjbCyR7Kc9NNUrbE6WdFYABkfF8bFq",
+   "amount": "1000000",
+   "nonce": "3131313131313131313131313131313131313131313131313131313131313131",
+   "binding": "ce87985276b626ab7882532cd8fdbf99d617f495f981a1140581f9a0f06dc5e1",
+   "fee": "15000",
+   "net": "985000",
+   "program": "94GFt4FYbrXmZkqbT4k3NtDCseuJ636soqzSzECstSrX",
+   "instruction": {
+    "programId": "94GFt4FYbrXmZkqbT4k3NtDCseuJ636soqzSzECstSrX",
+    "keys": [
+     {
+      "pubkey": "GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB",
+      "isSigner": true,
+      "isWritable": true
+     },
+     {
+      "pubkey": "AwSnSNXFLni2M4wjbCyR7Kc9NNUrbE6WdFYABkfF8bFq",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "CJZd4V4cZ6McCR92NBVs7iG3CW24taC7BwARpDqYntEM",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "Cy5TzDyJ4mo6MBAbpwUcAgdfNiXYKrYUPrvhPGVU6XMR",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "BGkrPRMoopzfkAex4bo7vh4db7AzeCjy1TUumdwfDqbU",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "11111111111111111111111111111111",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "3smvrmFgmWwuSoKHFnx1C9JNgLL4wALPuUbQorfPGHFz",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "GRSz7FyooFEw7wLmVR5yvmuCV32YWoWkvDwenFEA91PU",
+      "isSigner": false,
+      "isWritable": true
+     }
+    ],
+    "data": "CkBCDwAAAAAAMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTHOh5hSdrYmq3iCUyzY/b+Z1hf0lfmBoRQFgfmg8G3F4Zg6AAAAAAAA"
+   }
+  },
+  "born": {
+   "name": "a token that starts on the new bridge",
+   "mint": "EVNwqfgkUnJoMqBqiHgDfa3TLZPQocX1hpcbAXbpcSLv",
+   "decimals": 6,
+   "tokenProgram": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+   "signers": "34b4d9043156cb6dcf0beb0a2949b7559c940d2bcb6dbe8c53a9b30278e3a7468cc0d30fbcb5e0d778523568d64aed0e669c3c6d73a9210bbfe8b4dbe4a960f5d62f016a1efd1e4fdf793eb42cd84471e1ba9f0cf04d1287b5cc71f616287cb8",
+   "oldPolicy": "5bj2m4UfL2xT5NXbSJbXHWc4tR17S6dCVyEW1zppbjbH",
+   "policy": "FUceZK7f5FzMtJ8NzrXrPAS6rWv53Fo8Eq98M7CDKzZf",
+   "amount": "7654321",
+   "nonce": "3232323232323232323232323232323232323232323232323232323232323232",
+   "binding": "2df2988abc2381c7843408b8d045a405f5e949fece0705397d799229da371fbe",
+   "fee": "0",
+   "net": "7654321",
+   "program": "94GFt4FYbrXmZkqbT4k3NtDCseuJ636soqzSzECstSrX",
+   "instruction": {
+    "programId": "94GFt4FYbrXmZkqbT4k3NtDCseuJ636soqzSzECstSrX",
+    "keys": [
+     {
+      "pubkey": "GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB",
+      "isSigner": true,
+      "isWritable": true
+     },
+     {
+      "pubkey": "FUceZK7f5FzMtJ8NzrXrPAS6rWv53Fo8Eq98M7CDKzZf",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "ENmeV31rAKWnBRiQPS6zHHqTbs8Dpp8n5NCuBqHkRA5p",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "EVNwqfgkUnJoMqBqiHgDfa3TLZPQocX1hpcbAXbpcSLv",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "3wGaqnaAZ6W5ksxgMj7iqV3SZjDhb8RArLmfkeiKtXfb",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "11111111111111111111111111111111",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "Ckgh92NtwMwgSneihGxHddiWKsDgxjjMsnyorG6HNDw3",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "3DAt2wqYFjPxkdrSDwjZYein2xsb5DP2zMKjBv2QErTn",
+      "isSigner": false,
+      "isWritable": true
+     }
+    ],
+    "data": "CrHLdAAAAAAAMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIt8piKvCOBx4Q0CLjQRaQF9elJ/s4HBTl9eZIp2jcfvgAAAAAAAAAA"
+   }
+  },
+  "nine": {
+   "name": "nine decimals on Solana, first token program",
+   "mint": "2h5kxRtRLaQ99vMgcTmyZ914bUYBjB5fWifi95mi9v4Y",
+   "decimals": 9,
+   "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+   "signers": "34b4d9043156cb6dcf0beb0a2949b7559c940d2bcb6dbe8c53a9b30278e3a7468cc0d30fbcb5e0d778523568d64aed0e669c3c6d73a9210bbfe8b4dbe4a960f5d62f016a1efd1e4fdf793eb42cd84471e1ba9f0cf04d1287b5cc71f616287cb8",
+   "oldPolicy": "5yHACfTo97TenCFYR21voLmMPt6g3ezY5dWtGx2muEFn",
+   "policy": "9K5g8dX6v4UCkogitUcHY5Crgb7Bhg5u3gKFAkhVr2vq",
+   "amount": "1234567",
+   "nonce": "3333333333333333333333333333333333333333333333333333333333333333",
+   "binding": "d75bd620f3d5f53d5c2edafefc378f47dda75a11dd700053dc7bec00e13cc1b4",
+   "fee": "0",
+   "net": "1234567",
+   "program": "94GFt4FYbrXmZkqbT4k3NtDCseuJ636soqzSzECstSrX",
+   "instruction": {
+    "programId": "94GFt4FYbrXmZkqbT4k3NtDCseuJ636soqzSzECstSrX",
+    "keys": [
+     {
+      "pubkey": "GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB",
+      "isSigner": true,
+      "isWritable": true
+     },
+     {
+      "pubkey": "9K5g8dX6v4UCkogitUcHY5Crgb7Bhg5u3gKFAkhVr2vq",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "AZaYrRBp3ja5UGVimVERoqtUsXL3cW6N8SFCUqMYCAxN",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "2h5kxRtRLaQ99vMgcTmyZ914bUYBjB5fWifi95mi9v4Y",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "3DxfySZKmexvjnhwdNnDWEMZQFpJLrspLPcwkWcgU3xG",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "11111111111111111111111111111111",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "48TfAxUGs4j61fuCofco8EKJeAURD47AytryU8t5XDSD",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "3hzUSTmDWmSP7TzY7bWvZjdWZBP87WRsuFDm9a5y5FTf",
+      "isSigner": false,
+      "isWritable": true
+     }
+    ],
+    "data": "Clj/lUkAAAAAMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzPXW9Yg89X1PVwu2v78N49H3adaEd1wAFPce+wA4TzBtAAAAAAAAAAA"
+   }
+  },
+  "nineFee": {
+   "name": "nine decimals and a transfer fee",
+   "mint": "GH5vcstyxna4n8v4cVXRqBcaJx1vQC9YJiV7hR6aPZ3x",
+   "decimals": 9,
+   "tokenProgram": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+   "signers": "34b4d9043156cb6dcf0beb0a2949b7559c940d2bcb6dbe8c53a9b30278e3a7468cc0d30fbcb5e0d778523568d64aed0e669c3c6d73a9210bbfe8b4dbe4a960f5d62f016a1efd1e4fdf793eb42cd84471e1ba9f0cf04d1287b5cc71f616287cb8",
+   "oldPolicy": "CSTtjthy4cumo18jb3ZZjufsXcaRHbGozxmrk8zebg7U",
+   "policy": "CGTL3JJLNHJvmivhchBfouA4frCAxkYuzuMYp3WgB3fH",
+   "amount": "1234567",
+   "nonce": "3434343434343434343434343434343434343434343434343434343434343434",
+   "binding": "f8172ea12e1416f4d3139957951f5f3e69538907e98eeb7a4b64218b94422597",
+   "fee": "15186",
+   "net": "1219381",
+   "program": "94GFt4FYbrXmZkqbT4k3NtDCseuJ636soqzSzECstSrX",
+   "instruction": {
+    "programId": "94GFt4FYbrXmZkqbT4k3NtDCseuJ636soqzSzECstSrX",
+    "keys": [
+     {
+      "pubkey": "GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB",
+      "isSigner": true,
+      "isWritable": true
+     },
+     {
+      "pubkey": "CGTL3JJLNHJvmivhchBfouA4frCAxkYuzuMYp3WgB3fH",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "BAKJ8xZ9n8o4kGzTft1MQfFmfLL6YUEUvKmWfQTwqPtP",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "GH5vcstyxna4n8v4cVXRqBcaJx1vQC9YJiV7hR6aPZ3x",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "72njNAjgXtvHR9ynGrdTV8GhLQUydWcyfqXD3s2xA97w",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "11111111111111111111111111111111",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "RV8AR8aT6ZGK1kKNKak6Lexox7ncVn6kn5Sj59FJ9fC",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "GQu3gJwEkPjzAkWg8qDHoLsaQABXgFE7UyXGDt8ky1fj",
+      "isSigner": false,
+      "isWritable": true
+     }
+    ],
+    "data": "Clj/lUkAAAAANDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDT4Fy6hLhQW9NMTmVeVH18+aVOJB+mO63pLZCGLlEIllxe15wAAAAAA"
+   }
+  },
+  "two": {
+   "name": "two decimals on Solana",
+   "mint": "79m1zG2f1KEbVLtZNG6B4wtmoMsNDp7dNMmi229i1r69",
+   "decimals": 2,
+   "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+   "signers": "34b4d9043156cb6dcf0beb0a2949b7559c940d2bcb6dbe8c53a9b30278e3a7468cc0d30fbcb5e0d778523568d64aed0e669c3c6d73a9210bbfe8b4dbe4a960f5d62f016a1efd1e4fdf793eb42cd84471e1ba9f0cf04d1287b5cc71f616287cb8",
+   "oldPolicy": "DAWT6KsbVZKeVCF3zL5NQHcbCR81ay1dWJ8gkHDKa8Ps",
+   "policy": "7FxCc1J8DknoM7rRzJi15PhrvcUBnq5y3pq8BkDYAZEE",
+   "amount": "1230000",
+   "nonce": "3535353535353535353535353535353535353535353535353535353535353535",
+   "binding": "b18322907628ea5718aad619c4943b645326fd471fd868db4632a5775e38e387",
+   "fee": "0",
+   "net": "1230000",
+   "program": "94GFt4FYbrXmZkqbT4k3NtDCseuJ636soqzSzECstSrX",
+   "instruction": {
+    "programId": "94GFt4FYbrXmZkqbT4k3NtDCseuJ636soqzSzECstSrX",
+    "keys": [
+     {
+      "pubkey": "GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB",
+      "isSigner": true,
+      "isWritable": true
+     },
+     {
+      "pubkey": "7FxCc1J8DknoM7rRzJi15PhrvcUBnq5y3pq8BkDYAZEE",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "DnFv4VX8Rj4p31H8CuFWtawteUswSJDVou6pJA7a6quY",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "79m1zG2f1KEbVLtZNG6B4wtmoMsNDp7dNMmi229i1r69",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "4bL6Ys8yk6Y4XwuRtpeHKvj6mAiK1CtxEDnXemgr7YTZ",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "11111111111111111111111111111111",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "F6ZCCimpdBVPJfTFSkjhmbr8dFGavPzgvsJdvL3yBJ1d",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "D6EiPNwKfQgs8RT7auTysusG3Me2LnT5Bsdbd3Ad3ox",
+      "isSigner": false,
+      "isWritable": true
+     }
+    ],
+    "data": "CnsAAAAAAAAANTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTWxgyKQdijqVxiq1hnElDtkUyb9Rx/YaNtGMqV3XjjjhwAAAAAAAAAA"
+   }
+  },
+  "lookalike": {
+   "name": "the same program and vault, other keys beside the bridge’s",
+   "mint": "Cy5TzDyJ4mo6MBAbpwUcAgdfNiXYKrYUPrvhPGVU6XMR",
+   "decimals": 6,
+   "tokenProgram": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+   "signers": "4745d19c66ec9179fa25097056409ef16967b6a1a74bfd8f7afd528f596306158cc0d30fbcb5e0d778523568d64aed0e669c3c6d73a9210bbfe8b4dbe4a960f5ba42458e83ba7926ba8b8f3e9ab9caaf0f1c4918dda8c551084f7aeb1065b74b",
+   "oldPolicy": "4CewxDy2ee7d5Cxey4RN4naCurfa4iJoPmhYbyTognGc",
+   "policy": "8qvs9WNKUsDYpgoEgsfxiezANX7EZqsz82roKh2heu1f",
+   "amount": "1000000",
+   "nonce": "3131313131313131313131313131313131313131313131313131313131313131",
+   "binding": "ce87985276b626ab7882532cd8fdbf99d617f495f981a1140581f9a0f06dc5e1",
+   "fee": "15000",
+   "net": "985000",
+   "program": "94GFt4FYbrXmZkqbT4k3NtDCseuJ636soqzSzECstSrX",
+   "instruction": {
+    "programId": "94GFt4FYbrXmZkqbT4k3NtDCseuJ636soqzSzECstSrX",
+    "keys": [
+     {
+      "pubkey": "GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB",
+      "isSigner": true,
+      "isWritable": true
+     },
+     {
+      "pubkey": "8qvs9WNKUsDYpgoEgsfxiezANX7EZqsz82roKh2heu1f",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "CJZd4V4cZ6McCR92NBVs7iG3CW24taC7BwARpDqYntEM",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "Cy5TzDyJ4mo6MBAbpwUcAgdfNiXYKrYUPrvhPGVU6XMR",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "BGkrPRMoopzfkAex4bo7vh4db7AzeCjy1TUumdwfDqbU",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "11111111111111111111111111111111",
+      "isSigner": false,
+      "isWritable": false
+     },
+     {
+      "pubkey": "BtpkbzfBFkhQMZiRNTxoMUqzbPaS73t7DuJkQazjM68a",
+      "isSigner": false,
+      "isWritable": true
+     },
+     {
+      "pubkey": "GRSz7FyooFEw7wLmVR5yvmuCV32YWoWkvDwenFEA91PU",
+      "isSigner": false,
+      "isWritable": true
+     }
+    ],
+    "data": "CkBCDwAAAAAAMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTHOh5hSdrYmq3iCUyzY/b+Z1hf0lfmBoRQFgfmg8G3F4Zg6AAAAAAAA"
+   }
+  }
+ }
+}

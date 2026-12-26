@@ -3,6 +3,7 @@
 // headless layer (engine/headless) for XMR20. The terminal side (src/engine.mjs) calls window.cli.* and answers reviews.
 // Keys stay in this page and its workers; nothing here relays without an approved review.
 import {createHeadlessTokens} from '../../engine/headless/token-ops.js';
+import {createAccountReader} from '../../engine/token/solana-accounts.js';
 import {createWorkerClient} from '../../engine/token/worker-client.js';
 import {createNativeBalanceClient,MONERO_NODES} from '../../engine/monero/native-wallet-client.js';
 import {amount,units,importSol} from '../../engine/shared/core.js';
@@ -32,7 +33,7 @@ window.cli={
    onCheckpoint:cp=>{if(cp?.cache instanceof Uint8Array&&cp.cache.length)void window.cliSaveCheckpoint(toBase64(cp.cache),cp.height??null);}});
   const opened=await xmr.open({seed:account.xmrSeed,address:account.xmr,restoreHeight:account.height,node,cache:cache?fromBase64(cache):null});
   node=opened.node||node;
-  tokens=createHeadlessTokens({account:()=>account,oneShot,workerClient,store,secret:()=>secret,endpoint:location.origin+'/api/private-bridge',node:location.origin+'/api/private-node',
+  tokens=createHeadlessTokens({account:()=>account,oneShot,workerClient,store,secret:()=>secret,endpoint:location.origin+'/api/private-bridge',node:location.origin+'/api/private-node',readSolana:createAccountReader({endpoints:[location.origin+'/api/solana-accounts']}),
    amount,units,compactTokenBalance,importSol,solBalance:()=>solLamports,onProgress:progress,
    splitXmr:{prepare:async()=>{await xmrSync();return xmr.prepareSplit({node,carrierLookup:'local'});},
     checkCoins:()=>xmr.checkCarriers({node,carrierLookup:'node'}),

@@ -20,7 +20,7 @@ use serde::Serialize;
 use serde_json::{json, Value as J};
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::{address, keys::owner_vk, ledger::Ledger, market, open, private2, public, shield, trade, transport, PublicOutput};
+use crate::{address, cosigned, keys::owner_vk, ledger::Ledger, market, open, private2, public, shield, trade, transport, PublicOutput};
 
 pub struct Vks {
     pub spend: PreparedVerifyingKey<Bls12_377>,
@@ -171,6 +171,9 @@ pub struct Pool {
     /// OPEN TOKENS: first height at which open deploys and XO1 apply (`open::activation`); None = never (both ignored like an
     /// unknown magic).
     pub open: Option<open::Activation>,
+    /// CREDITS WITH TWO SIGNATURES: from this rule's height an XC1 is refused and an XC2 counts (`cosigned::activation`);
+    /// None = never (an XC2 is ignored like an unknown magic).
+    pub cosigned: Option<cosigned::Rule>,
     /// Open tokens by asset id (hex), and the asset of each token id.
     pub open_tokens: BTreeMap<String, OpenToken>,
     pub open_ids: BTreeMap<[u8; 32], String>,
@@ -204,6 +207,7 @@ impl Pool {
             used_payments: BTreeSet::new(),
             pending_claims: vec![],
             open: None,
+            cosigned: None,
             open_tokens: BTreeMap::new(),
             open_ids: BTreeMap::new(),
         }
@@ -401,11 +405,12 @@ impl Pool {
         ensure!(ticker == open::ticker_field(&t.text.tick), "The ticker field of an open token is {}", open::ticker_field(&t.text.tick));
         Ok(Some(open::label(&t.text.tick, &t.id)))
     }
+    /// CREDITS WITH TWO SIGNATURES: also an XC2 from its first block on.
     /// Whether these record bytes are a record of open tokens at `height`: an XO1, or an MD1 record that is an open deploy by
     /// its bytes and its signature. Below the opening block nothing is. Record lists and checkpoints ask this, so that they
     /// count what the ledger does not answer `ignored` to and nothing of the other ledger's traffic.
     pub fn open_record(&self, b: &[u8], height: u64) -> bool {
-        open::record_at(self.open, b, height)
+        open::record_at(self.open, b, height) || transport::cosigned_magic(b) && self.cosigned.is_some_and(|r| r.active(height))
     }
     /// The caller has checked the record's shape and signature (apply_carrier).
     fn open_deploy(&mut self, b: &[u8], txid: &str, height: u64, a: &open::Activation) -> Result<J> {
@@ -461,6 +466,7 @@ impl Pool {
         Ok(json!({"asset":asset,"inputs":t.inputs.len(),"outputs":ids,"owner":hx(&owner.to_bytes())}))
     }
     fn credit(&mut self, b: &[u8], txid: &str, height: u64, domain: &[u8; 32], issuer: &VerificationKey<SpendAuth>) -> Result<J> {
+        ensure!(!self.cosigned.is_some_and(|r| r.active(height)), "A bridge credit needs two signatures from block {}", self.cosigned.unwrap().from);
         let c = public::Credit::decode(b)?;
         ensure!(!self.credits.contains_key(&c.binding), "Backing receipt or claim already credited");
         c.verify_sig(issuer, domain)?;
@@ -471,6 +477,18 @@ impl Pool {
         *self.minted.entry(asset.clone()).or_default() += u128::from(c.amount);
         self.credits.insert(c.binding, Credit { kind: c.kind, asset: asset.clone(), amount: c.amount, owner: hx(&c.owner), txid: txid.to_string(), height });
         Ok(json!({"asset":asset,"kind":c.kind,"amount":c.amount.to_string(),"binding":hx(&c.binding),"outputs":ids}))
+    }
+    /// CREDITS WITH TWO SIGNATURES: one binding is credited once, whichever record carries it.
+    fn cosigned_credit(&mut self, b: &[u8], txid: &str, height: u64, domain: &[u8; 32], issuer: &VerificationKey<SpendAuth>, rule: &cosigned::Rule) -> Result<J> {
+        let c = cosigned::Credit::decode(b)?;
+        ensure!(!self.credits.contains_key(&c.body.binding), "Backing receipt or claim already credited");
+        c.verify(issuer, &rule.cosigner, domain)?;
+        let asset = hx(&c.body.asset.to_bytes());
+        ensure!(!self.open_tokens.contains_key(&asset), "An open token takes no credits");
+        let ids = self.create_outputs(&public::record_id(b), &asset, &[&PublicOutput { owner: c.body.owner, amount: c.body.amount }], txid, height);
+        *self.minted.entry(asset.clone()).or_default() += u128::from(c.body.amount);
+        self.credits.insert(c.body.binding, Credit { kind: public::KIND_DEPOSIT, asset: asset.clone(), amount: c.body.amount, owner: hx(&c.body.owner), txid: txid.to_string(), height });
+        Ok(json!({"asset":asset,"kind":public::KIND_DEPOSIT,"amount":c.body.amount.to_string(),"binding":hx(&c.body.binding),"outputs":ids,"signatures":2}))
     }
     fn burn(&mut self, b: &[u8], txid: &str, height: u64, domain: &[u8; 32], native: &[[u8; 32]]) -> Result<J> {
         let x = public::Burn::decode(b)?;
@@ -611,12 +629,13 @@ impl Pool {
         let Some(b) = wire else {
             return json!({"record":"ignored"});
         };
-        if !transport::known_magic(b) && !transport::open_magic(b) {
+        if !transport::known_magic(b) && !transport::open_magic(b) && !transport::cosigned_magic(b) {
             return json!({"record":"ignored"});
         }
         let kind = match &b[..4] {
             m if m == public::MAGIC_TRANSFER => "public-transfer",
             m if m == public::MAGIC_CREDIT => "public-credit",
+            m if m == cosigned::MAGIC => "cosigned-credit",
             m if m == public::MAGIC_BURN => "public-burn",
             m if m == shield::MAGIC_SHIELD => "shield",
             m if m == shield::MAGIC_UNSHIELD => "unshield",
@@ -658,11 +677,16 @@ impl Pool {
                 return json!({"record":"ignored"});
             }
         }
+        let cosigned = self.cosigned.filter(|r| r.active(height));
+        if kind == "cosigned-credit" && cosigned.is_none() {
+            return json!({"record":"ignored"});
+        }
         let domain = self.ledger.domain;
         let mut candidate = self.clone();
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match kind {
             "public-transfer" => candidate.transfer(b, txid, height, &domain, native),
             "public-credit" => candidate.credit(b, txid, height, &domain, &vks.issuer),
+            "cosigned-credit" => candidate.cosigned_credit(b, txid, height, &domain, &vks.issuer, &cosigned.unwrap()),
             "public-burn" => candidate.burn(b, txid, height, &domain, native),
             "shield" => candidate.shield(b, txid, height, vks, &domain, native),
             "unshield" => candidate.unshield(b, txid, height, vks, &domain),

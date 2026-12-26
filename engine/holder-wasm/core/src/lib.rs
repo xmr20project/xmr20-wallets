@@ -23,6 +23,7 @@ use sha2::{Digest, Sha256};
 
 pub mod address;
 pub mod checkpoint;
+pub mod cosigned;
 pub mod keys;
 pub mod ledger;
 pub mod manifest;
@@ -39,6 +40,8 @@ pub mod transport;
 pub use payload::Payload;
 #[cfg(test)]
 mod address_tests;
+#[cfg(test)]
+mod cosigned_tests;
 #[cfg(test)]
 mod open_tests;
 #[cfg(test)]
