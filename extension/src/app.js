@@ -258,7 +258,7 @@ function openBridgeHub(dir=null){
  else{for(const t of held)items.push({html:c=>hubRow(c,tokenCoin({mint:t.mint,ticker:t.symbol,network:'monero'}),t.name,positiveRaw(t.private)?compactTokenBalance(t.open)+' open · '+compactTokenBalance(t.private)+' private':t.label,compactTokenBalance(t.open)+' '+t.symbol,'Open balance'),go:()=>void run(()=>p.openBridge(t.mint,'redeem',()=>openBridgeHub('to-solana')))});
   for(const r of monRows)items.push({html:c=>hubRow(c,tokenCoin(r),r.name||r.ticker,isJointHolding(r)?'Previously bridged tokens':'Inscription',compactTokenBalance(r.amountRaw)+' '+r.ticker,'On Monero'),go:()=>void bridgeUI.open({mint:r.mint,direction:'xmr-to-sol'})});}
  const syncing=!toMonero&&st.syncing?`<div class="asset hub-row hub-wait" role="status"><span class="coin xmr">M</span><span class="asset-info"><strong>Monero tokens</strong><small>Syncing${st.pct==null?'…':' · '+st.pct+'%'}</small></span></div>`:'';
- show('Bridge',`${hubHead('Bridge direction',toMonero)}<div class="hub-list">${syncing}${items.map((x,i)=>x.html('hub-row-'+i)).join('')||(syncing?'':`<div class="empty">${toMonero?'No tokens on Solana to bridge yet.':'No tokens on Monero to bridge yet.'}</div>`)}</div><p id="progress" class="busy" role="status"></p><p id="error" class="error" role="alert"></p><p class="hub-note">${toMonero?'Tokens arrive on Monero as open tokens in about 20 minutes. Make them private there whenever you like.':'Open tokens return to this account’s Solana address in about 20 minutes. Make private tokens open first.'}</p>`);
+ show('Bridge',`${hubHead('Bridge direction',toMonero)}<div class="hub-list">${syncing}${items.map((x,i)=>x.html('hub-row-'+i)).join('')||(syncing?'':`<div class="empty">${toMonero?'No tokens on Solana to bridge yet.':'No tokens on Monero to bridge yet.'}</div>`)}</div><p id="progress" class="busy" role="status"></p><p id="error" class="error" role="alert"></p><p class="hub-note">${toMonero?'Tokens arrive on Monero as open tokens in about 20 minutes. Make them private there whenever you like.':'Open tokens return to this account’s Solana address in 20 to 80 minutes, depending on the token. Make private tokens open first.'}</p>`);
  on('hub-to-monero',()=>openBridgeHub('to-monero'));on('hub-to-solana',()=>openBridgeHub('to-solana'));items.forEach((x,i)=>on('hub-row-'+i,x.go));
 }
 function openSendHub(){
@@ -646,7 +646,7 @@ function sendTokenHoldings(network){
 function receiptHTML(r){const url=r.chain==='solana'&&/^[1-9A-HJ-NP-Za-km-z]{80,90}$/.test(r.hash||'')?'https://solscan.io/tx/'+r.hash:r.chain==='monero'&&/^[a-f0-9]{64}$/.test(r.hash||'')?'https://xmrchain.net/tx/'+r.hash:null;return `<div class="receipt"><strong>${esc(r.amount)} ${esc(r.symbol)}</strong> → ${esc(short(r.to))}<br><small>${esc(r.status)} · ${new Date(r.created).toLocaleString()}</small>${url?`<br><a href="${url}" target="_blank" rel="noopener noreferrer">View transaction ↗</a>`:''}${r.intent?`<br><small>Transfer ID: ${esc(r.intent)}</small>`:''}${wxCancelable(r)?`<br><button class="text-btn wx-cancel" data-id="${esc(r.id)}">Cancel</button>`:''}</div>`;}
 // A bridge the token wallet just sent, saved so Activity lists it at once (its amounts and links; the bridge's ledger gives its status).
 async function saveBridge(d){const a=account();if(!vault||!a||!['deposit','return'].includes(d?.kind))return;
- try{await record({kind:BRIDGE_RECEIPT,direction:d.kind,mint:d.mint,symbol:d.symbol,decimals:d.decimals,raw:String(d.amount),...(d.kind==='deposit'?{nonce:d.nonce,asset:d.asset,credit:d.credit||null,signature:d.signature?bs58.encode(Uint8Array.from(d.signature)):null}:{txid:d.txid,binding:d.binding})});}catch{}
+ try{await record({kind:BRIDGE_RECEIPT,direction:d.kind,mint:d.mint,symbol:d.symbol,decimals:d.decimals,raw:String(d.amount),...(d.kind==='deposit'?{nonce:d.nonce,asset:d.asset,credit:d.credit||null,signature:d.signature?bs58.encode(Uint8Array.from(d.signature)):null}:{txid:d.txid,binding:d.binding,...(d.two?{two:true}:{})})});}catch{}
  if(vault&&screen==='activity')render();}
 function activityView(a){const receipts=(vault.receipts||[]).filter(r=>r.accountId===a?.id),bridge=pf()?.bridgeHistory()??null;
  return activityPage({esc,rows:[...bridgeRows({receipts,accountId:a?.id,bridge}).map(b=>bridgeRow(b,{amount})),...receipts.filter(r=>r.kind!==BRIDGE_RECEIPT).map(r=>receiptRow(r,{short,cancelable:wxCancelable}))],
@@ -1266,7 +1266,7 @@ function swpPaint(requote=false){
  let text='0',note=problem,bad=Boolean(problem),ready=false;
  if(!problem&&route){
   if(route.type==='bridge'){if(raw!=null&&raw>0n){text=swpText(raw,recv.decimals);ready=true;}
-   note=route.direction==='deposit'?'Bridge to Monero · arrives as open tokens in about 20 minutes · fees on the next screen':'Bridge to Solana · from open tokens · arrives in about 20 minutes · fees on the next screen';}
+   note=route.direction==='deposit'?'Bridge to Monero · arrives as open tokens in about 20 minutes · fees on the next screen':'Bridge to Solana · from open tokens · arrives in 20 to 80 minutes · fees on the next screen';}
   else{// A price is used for 30 seconds, a failed one is asked again after 10.
    const q=swp.quote,fits=Boolean(q&&raw!=null&&q.raw===String(raw)&&q.direction===route.direction&&Date.now()-q.at<(q.error?10000:30000));
    if(requote&&!fits)swpPrice(raw,route.direction);
