@@ -31,15 +31,20 @@ pub fn known_magic(b: &[u8]) -> bool {
 pub fn open_magic(b: &[u8]) -> bool {
     b.starts_with(crate::open::MAGIC_MINT) || b.starts_with(crate::open::MAGIC_INSCRIPTION)
 }
+/// CREDITS WITH TWO SIGNATURES: like the open-token magics, XC2 is not in MAGICS and is read only by the `_open` functions
+/// below and `wire_at`, which look at the height.
+pub fn cosigned_magic(b: &[u8]) -> bool {
+    b.starts_with(crate::cosigned::MAGIC)
+}
 pub fn parts(b: &[u8]) -> Result<Vec<Vec<u8>>> {
     parts_of(b, false)
 }
 fn parts_of(b: &[u8], open: bool) -> Result<Vec<Vec<u8>>> {
     ensure!(!b.is_empty() && b.len() <= MAX_RECORD, "Record size out of range");
-    ensure!(known_magic(b) || open && open_magic(b), "Unknown application record");
+    ensure!(known_magic(b) || open && (open_magic(b) || cosigned_magic(b)), "Unknown application record");
     Ok(b.chunks(CHUNK).map(|c| c.to_vec()).collect())
 }
-/// The chunks of an XO1 record (a carrier builder frames them like any record's).
+/// The chunks of an XO1 or XC2 record (a carrier builder frames them like any record's).
 pub fn parts_open(b: &[u8]) -> Result<Vec<Vec<u8>>> {
     parts_of(b, true)
 }
@@ -58,15 +63,18 @@ pub fn framed_extra_len(record_len: usize) -> usize {
 pub fn unframe(extra: &[u8]) -> Result<Option<Vec<u8>>> {
     unframe_of(extra, false)
 }
-/// As `unframe`, and also the records of open tokens: an XO1, or an MD1 record in the one order the XMR721 readers take.
+/// As `unframe`, and also an XC2 and the records of open tokens: an XO1, or an MD1 record in the one order the XMR721 readers take.
 /// An error means the same as None: this transaction carries no record (the XMR721 reader answers null for both).
 pub fn unframe_open(extra: &[u8]) -> Result<Option<Vec<u8>>> {
     unframe_of(extra, true)
 }
 /// The record a transaction carries at `height`, for a reader of both: one of the ledger's records as always, or a record of
-/// open tokens (from their opening block on, and of the XMR721 ledger's records only an open deploy).
-pub fn wire_at(extra: &[u8], open: Option<crate::open::Activation>, height: u64) -> Option<Vec<u8>> {
-    unframe(extra).ok().flatten().or_else(|| unframe_open(extra).ok().flatten().filter(|w| crate::open::record_at(open, w, height)))
+/// open tokens (from their opening block on, and of the XMR721 ledger's records only an open deploy), or a credit with two
+/// signatures (from its first block on).
+pub fn wire_at(extra: &[u8], open: Option<crate::open::Activation>, credits: Option<crate::cosigned::Rule>, height: u64) -> Option<Vec<u8>> {
+    unframe(extra).ok().flatten().or_else(|| {
+        unframe_open(extra).ok().flatten().filter(|w| if cosigned_magic(w) { credits.is_some_and(|r| r.active(height)) } else { crate::open::record_at(open, w, height) })
+    })
 }
 fn unframe_of(extra: &[u8], open: bool) -> Result<Option<Vec<u8>>> {
     ensure!(extra.len() <= EXTRA_LIMIT);

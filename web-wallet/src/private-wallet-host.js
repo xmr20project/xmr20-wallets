@@ -5,6 +5,7 @@
 // connected Phantom/Solflare wallet instead of a key held by the wallet. The extension's screens and token rows are drawn inside
 // shadow roots that carry the extension's own stylesheet, so they look the same and the site's styles cannot reach them.
 import {createPrivateFormat} from '../../engine/token/token-format.js';
+import {createAccountReader} from '../../engine/token/solana-accounts.js';
 import {createPrivateJournal,JOURNAL_KEY,SALT_KEY} from '../../engine/token/private-journal.js';
 import {createWorkerClient} from '../../engine/token/worker-client.js';
 import {amount,units,importSol} from '../../engine/shared/core.js';
@@ -119,6 +120,8 @@ export function createWebsitePrivateWallet({account:fixed,signSol,onChange=()=>{
  const api=location.origin==='https://xmr20.org'?'https://api.xmr20.org':location.origin;
  const pf=createPrivateFormat({endpoint:api+'/api/private-bridge',node:api+'/api/private-node',
   signSol:async tx=>{const signed=await signSol(tx);if(!signed?.signatures?.some(s=>s.signature&&s.publicKey.toBase58()===account()?.sol))throw Error('The wallet did not sign with the connected account. Nothing was sent.');return signed;},
+  // Solana is read through the site's own read route, as the wallet's balances are (solana-chain-holdings.js).
+  readSolana:createAccountReader({endpoints:['/api/bridge-solana-read']}),
   account,oneShot,workerClient,store:journalStore(fixed.xmr,secret),secret,show,on,run,toast,esc,amount,units,compactTokenBalance,importSol,same,$,
   render:()=>onChange(),onActivity,close,tokenIcon,usdOf,solBalance,$$,
   splitXmr:{prepare:async()=>{const n=nativeFor(account().xmr);await n.syncNow();return n.client.prepareSplit({node:n.node,carrierLookup:'local'});},

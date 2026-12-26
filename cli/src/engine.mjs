@@ -5,7 +5,7 @@ import {createServer} from 'node:http';import {readFile,lstat} from 'node:fs/pro
 import {chromium} from 'playwright';
 import {privateDirectory,privateRead,atomicWrite} from './store.mjs';
 import {need,UserError,safeText} from './errors.mjs';
-import {moneroRequest,forwardRequest} from './network.mjs';
+import {moneroRequest,forwardRequest,accountRead} from './network.mjs';
 const ROOT=join(import.meta.dirname,'../.engine');
 const CSP="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; worker-src 'self'; connect-src 'self' https://api.xmr20.org https://xmr-node.cakewallet.com:18081 https://node.sethforprivacy.com; frame-ancestors 'none'";
 const TYPES={'.wasm':'application/wasm','.html':'text/html; charset=utf-8','.json':'application/json','.js':'text/javascript','.txt':'text/plain'};
@@ -32,6 +32,7 @@ export async function startEngine(dir,{onProgress=()=>{},onRelay=()=>{},fetcher=
    const url=new URL(req.url,origin);if(url.search||url.hash||/%|\.\./.test(req.url))return answer(404,'{}');
    const fwd=forwardRequest(url.pathname,req.method);
    if(fwd){let body;if(req.method==='POST'){const parts=[];let size=0;for await(const c of req){size+=c.length;if(size>4*1024*1024)return answer(413,'{}');parts.push(c);}body=Buffer.concat(parts);}
+    if(fwd.kind==='solana-accounts'&&!accountRead(body))return answer(403,'{}');
     if(fwd.relay&&onRelay('xmr20')===false)return answer(403,'{}');
     // No Origin, cookies or referrer: the same request a program makes. The reply is passed back unchanged.
     const r=await fetcher(fwd.url,{method:req.method,body,headers:body?{'content-type':req.headers['content-type']||'application/json'}:{},redirect:'error',signal:AbortSignal.timeout(fwd.kind==='parameters'?900000:240000)});

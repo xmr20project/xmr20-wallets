@@ -104,7 +104,8 @@ export function createChainScanner(engine,{rpc,fetch:fetchOnce=globalThis.fetch,
    if(v.height!==a.height)throw Error('Checkpoint anchor is for another block');const upTo=log.filter(e=>e.height<=v.height);
    if(upTo.length!==v.records||await listHash(upTo)!==v.listHash||await headerHash(v.height)!==v.blockHash)throw Error('The indexer list differs from the signed checkpoint at block '+v.height);
    anchored=v.height;break;}
-  engine.call({op:'poolRestore',tip:L.tip,log,payments,...(now.rules?{rules:now.rules}:{})});poolNext=L.tip+1;remember(L.tip,L.tipHash);
+  // `cosigned`: the list's rule for credits with two signatures. The engine takes a list without it only below that rule's first block.
+  engine.call({op:'poolRestore',tip:L.tip,log,payments,...(now.rules?{rules:now.rules}:{}),...(L.cosigned?{cosigned:L.cosigned}:{})});poolNext=L.tip+1;remember(L.tip,L.tipHash);
   ledgerState={source:'indexer',upTo:L.tip,anchored,checkedFrom:nativeNext,checkedTo:nativeNext-1,records:log.length};
   onProgress({phase:'pool-ready',height:L.tip,records:log.length,anchored});}
  async function startNative(){if(nativeFirst>0)engine.call({op:'nativeStart',height:nativeFirst,rctOutputs:await rctThrough(nativeFirst-1)});nativeNext=nativeFirst;}
@@ -113,7 +114,7 @@ export function createChainScanner(engine,{rpc,fetch:fetchOnce=globalThis.fetch,
   engine.call({op:'reset'});known.clear();poolNext=base;nativeNext=nativeFirst;
   const pool=progress?.pool,nat=progress?.native;
   if(pool&&Array.isArray(pool.log)){const h=await agreed(pool.hashes,tip).catch(()=>null);
-   if(h!==null&&h>=base-1&&h<=pool.tip){try{engine.call({op:'poolRestore',tip:h,log:pool.log.filter(e=>e.height<=h),payments:pool.payments||[],...(pool.rules?{rules:pool.rules}:{})});poolNext=h+1;for(const [k,v] of pool.hashes)if(k<=h)remember(k,v);}catch{engine.call({op:'reset'});poolNext=base;}}}
+   if(h!==null&&h>=base-1&&h<=pool.tip){try{engine.call({op:'poolRestore',tip:h,log:pool.log.filter(e=>e.height<=h),payments:pool.payments||[],...(pool.rules?{rules:pool.rules}:{}),...(pool.cosigned?{cosigned:pool.cosigned}:{})});poolNext=h+1;for(const [k,v] of pool.hashes)if(k<=h)remember(k,v);}catch{engine.call({op:'reset'});poolNext=base;}}}
   let nativeResumed=false;
   if(nat?.state&&nat.from<=nativeFirst){const top=nat.state.blocks-1,h=await agreed(nat.hashes,tip).catch(()=>null);
    if(h!==null&&h>=nativeFirst-1&&h<=top){try{engine.call({op:'nativeRestore',state:nat.state,...(h<top?{rollbackTo:h,rctOutputs:await rctThrough(h)}:{})});nativeNext=h+1;nativeResumed=true;for(const [k,v] of nat.hashes)if(k<=h)remember(k,v);}catch{nativeResumed=false;}}}
@@ -129,7 +130,7 @@ export function createChainScanner(engine,{rpc,fetch:fetchOnce=globalThis.fetch,
  function progressNow(){
   const p=poolNext-1,n=nativeNext-1,hashes=top=>[...known].filter(([h])=>h<=top&&h>top-64).sort((a,b)=>a[0]-b[0]);
   const snap=p>=base&&known.has(p)?engine.call({op:'poolSnapshot'}):null;
-  return {pool:snap?{tip:p,log:snap.log,payments:snap.payments||[],...(snap.rules?{rules:snap.rules}:{}),hashes:hashes(p)}:null,native:n>=nativeFirst&&known.has(n)?{from:nativeFirst,state:engine.call({op:'nativeSnapshot'}),hashes:hashes(n)}:null};
+  return {pool:snap?{tip:p,log:snap.log,payments:snap.payments||[],...(snap.rules?{rules:snap.rules}:{}),...(snap.cosigned?{cosigned:snap.cosigned}:{}),hashes:hashes(p)}:null,native:n>=nativeFirst&&known.has(n)?{from:nativeFirst,state:engine.call({op:'nativeSnapshot'}),hashes:hashes(n)}:null};
  }
  async function checkpoint(){const progress=progressNow();resumeFrom=progress;lastSave={at:Date.now(),height:Math.min(poolNext,nativeNext)-1};savedOnce=true;if(onCheckpoint)try{await onCheckpoint(progress);}catch{}}
  async function reset(){engine.call({op:'reset'});known.clear();poolNext=base;nativeNext=nativeFirst;ready=false;resumeFrom=null;applied=0;received=0;}
