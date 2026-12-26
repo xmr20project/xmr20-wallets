@@ -53,7 +53,7 @@ export const solXmrOptions={bundle:true,format:'esm',platform:'browser',target:[
 // them (tools/dialog-styles.mjs), then the sheets of the later screens, each after a blank line.
 export const STYLES=[join(engineDir,'shared/extension-style.css'),join(engineDir,'token/private-format.css')];
 export const ADDED_STYLES=[join(here,'private-balance/private.css'),join(here,'src/mordinals/mordinals.css'),join(here,'src/wxmr-screens.css')];
-export const SCREEN_STYLES=['home','controls','collectibles','refresh','collectible-page','swap','list-page','receive','send-page','sol-xmr'].map(n=>join(here,'src/styles',n+'.css'));
+export const SCREEN_STYLES=['home','controls','collectibles','refresh','collectible-page','swap','list-page','receive','send-page','sol-xmr','wallet-pages'].map(n=>join(here,'src/styles',n+'.css'));
 export async function buildStyle(outfile){
  const read=f=>readFile(f,'utf8'),postcss=createRequire(join(deps.main,'postcss/package.json'))('postcss');
  const {dialogStyles}=await import('./tools/dialog-styles.mjs');
