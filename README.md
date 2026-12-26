@@ -74,7 +74,7 @@ The settlement is experimental and has not had an independent security review. T
   into the wallet: a deposit goes only to the one that holds the token's reserve, whatever the bridge's server answers.
 - **From Monero block 3,837,300 a bridge credit counts only with two signatures.** Update before that block: older versions do
   not show tokens bridged after it.
-- **The bridge fees change**: 0.005 SOL to Monero and 0.003 SOL back, shown before you approve.
+- **The bridge fees will go up** to 0.005 SOL to Monero and 0.003 SOL back. Until then the present fees apply; the wallet always shows the fee before you approve.
 - **The terminal wallet 0.5.4** has the same changes.
 
 ## What's new in Chrome extension 0.1.178 (26 December 2026)
