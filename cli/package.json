@@ -1,6 +1,6 @@
 {
   "name": "@xmr20/wallet-cli",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "private": true,
   "type": "module",
   "description": "XMR20 terminal wallet on the shared engine (experimental)",
