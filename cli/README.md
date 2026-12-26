@@ -1,4 +1,4 @@
-# XMR20 terminal wallet (CLI) — 0.5.5
+# XMR20 terminal wallet (CLI) — 0.5.6
 
 A wallet you use by typing commands. It runs the **same engine** as the Chrome extension and xmr20.org
 ([`../engine`](../engine)), inside a private headless Chromium that has no window, no extensions and no website.
@@ -21,7 +21,7 @@ Every send shows a review: amount, recipient, network fee, and bridge fees if an
 
 ## Ready-made download
 
-If you don't want the whole repository, download **`xmr20-cli-0.5.5.zip`** from the
+If you don't want the whole repository, download **`xmr20-cli-0.5.6.zip`** from the
 [latest release](https://github.com/xmr20project/xmr20-wallets/releases/latest): the CLI with its engine files already built. With Node.js
 22.12 or newer installed:
 
@@ -183,9 +183,9 @@ npm run check:readonly -- /path/to/test-account.json   # read-only mainnet sync 
 never approves, signs or sends anything, and never prints keys. Opening the token wallet publishes the account's signed
 address-book entry to the bridge, as every wallet does when it opens.
 
-## Changes in 0.5.5
+## Changes in 0.5.6
 
-0.5.5 has the new start block of the two-signature rule for bridge credits: 3,836,900 instead of 3,837,300.
+0.5.6 has the start block of the two-signature rule for bridge credits: 3,836,755. 0.5.5 has 3,836,900 there, 0.5.4 has 3,837,300.
 
 ## Changes in 0.5.4
 

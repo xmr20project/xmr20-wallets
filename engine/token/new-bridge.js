@@ -10,7 +10,7 @@ import {PublicKey} from '@solana/web3.js';
 export const NEW_BRIDGE=Object.freeze({
  canister:'7Wk1Xv5TPWFiWupmkMoNMCc8h5TdHDykpY3jpBGTKjG3',   // base58: the canister's Solana key, which signs payouts (canister method public_key)
  recovery:'9Xydtpp64KT8ZjCKBtzHh8UyRpSArMp5Rom7vPqGYDcD',   // base58: the recovery key, the third of the three
- creditsFrom:3836900,// Monero block from which a credit needs both signatures
+ creditsFrom:3836755,// Monero block from which a credit needs both signatures
  creditKey:'d195a4821665865f56242ff88e081a63d51ce4903d99736028af6051353f1c46',  // hex: the canister's other key, which signs credits (canister method credit_key)
 });
 const base58Key=v=>{try{return typeof v==='string'&&new PublicKey(v).toBase58()===v&&usable(new PublicKey(v).toBytes());}catch{return false;}};
