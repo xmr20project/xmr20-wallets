@@ -66,6 +66,11 @@ background runner); the live page offers the site's own wallet.
 
 The settlement is experimental and has not had an independent security review. Trade small amounts.
 
+## What's new in Chrome extension 0.1.183 (27 December 2026)
+
+- **Withdrawals show their real wait.** A token on the new bridge is paid out on Solana after 30 Monero blocks: Activity counts to
+  30 and the bridge screens say 60 to 80 minutes. Tokens still on the old bridge keep 10 blocks and about 20 minutes, as do deposits.
+
 ## What's new in Chrome extension 0.1.182 (27 December 2026)
 
 - **The two-signature rule for bridge credits starts earlier: from Monero block 3,836,755** (0.1.181: 3,836,900). Update before you
@@ -308,7 +313,7 @@ Since 0.1.145:
 The [Releases page](https://github.com/xmr20project/xmr20-wallets/releases) has files you can use without building
 anything:
 
-- **`XMR20-Wallet-0.1.182.zip`**: the Chrome extension as released. Unzip it and load it in
+- **`XMR20-Wallet-0.1.183.zip`**: the Chrome extension as released. Unzip it and load it in
   `chrome://extensions` ([step-by-step guide](INSTALL.md)).
 - **`xmr20-cli-0.5.6.zip`**: the terminal wallet with its engine already built. You need Node.js 22, then
   `npm install`, `npm run setup` and `./xmr20` ([steps](cli/README.md#ready-made-download)).
