@@ -31,6 +31,15 @@ test('a return is one row from every source, and says when it waits for the fee'
  assert.equal(all({assets:payout({status:'paid',feeDue:'1200000',feePaid:false})})[0].status,'Arrived on Solana');
  assert.equal(rows({bridge:bridge({redemptions:[{...red,height:900}]})})[0].status,'Paying out on Solana');
  assert.equal(rows({receipts:[saved({direction:'return',txid:x})],bridge:null})[0].status,'Sent on Monero');});
+test('a return on the new bridge counts to 30 blocks; one of an unknown bridge does not claim to be paid out before that',()=>{
+ const x=h('4'),red=height=>({owner:OWNER,asset:ASSET,amount:'5000000',height,txid:x}),of=(height,two)=>rows({receipts:two===undefined?[]:[saved({direction:'return',txid:x,raw:'5000000',two})],bridge:bridge({redemptions:[red(height)]})})[0].status;
+ assert.deepEqual([995,985,972,971].map(n=>of(n,true)),['Confirming · 6/30','Confirming · 16/30','Confirming · 29/30','Paying out on Solana']);
+ assert.deepEqual([995,991,971].map(n=>of(n)),['Confirming · 6/10','Waiting for the payout','Paying out on Solana']);
+ assert.equal(of(985,false),'Waiting for the payout');
+ const p=o=>bridge({assets:[{asset:ASSET,mint:'MINT',symbol:'TOK',decimals:6,payouts:[{txid:x,amount:'5000000',confirmations:12,...o}]}]}),one=o=>rows({receipts:[saved({direction:'return',txid:x,two:true})],bridge:p(o)})[0].status;
+ assert.equal(one({status:'paid'}),'Arrived on Solana');
+ // Without the ledger's height the bridge's own count is used, up to the same 30.
+ assert.equal(one({status:'pending'}),'Confirming · 12/30');});
 test('another account’s receipts stay out; odd values never break the page',()=>{
  assert.deepEqual(rows({receipts:[saved({accountId:'other'}),null]}),[]);
  assert.deepEqual(rows({bridge:{ownerKey:OWNER,credits:'x',assets:null}}),[]);
