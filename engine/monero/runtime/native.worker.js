@@ -49,8 +49,37 @@ self.fetch=(input,opts={})=>{let pathname,url;try{url=typeof input==='string'?in
 const BrowserXHR=self.XMLHttpRequest;
 self.XMLHttpRequest=class extends BrowserXHR{
  open(method,url,...rest){if(!['GET','POST'].includes(method.toUpperCase()))throw Error('Node request blocked');const pathname=readRequest(url);this.nodeUrl=url;return super.open(method,requestDestination(url,pathname),...rest);}
- send(body){const pathname=readRequest(this.nodeUrl,body);this.withCredentials=false;this.timeout=requestTimeout(pathname);return super.send(body);}
+ send(body){const pathname=readRequest(this.nodeUrl,body);this.withCredentials=false;this.timeout=requestTimeout(pathname);
+  if(work&&pathname==='/getblocks.bin'){const before=work.bytes;this.addEventListener('progress',e=>workBytes(before,e.loaded));}
+  return super.send(body);}
 };
+// How much of a sync is done, from 0 to 1, counting everything it spends time on: the list of older blocks a new wallet
+// downloads first, the bytes of the blocks and the blocks scanned. The library reports about once per batch of 500 blocks,
+// so heights alone stand still for many seconds. `next` is where the blocks already downloaded will bring it.
+const BLOCK_BYTES=22000,LEAD_BLOCKS=480,INDEX_COST=.0035,DOWNLOAD_SHARE=.45,AHEAD_BLOCKS=1500;
+let work=null;
+function workAt(){
+ if(!work||!(work.target>0))return {};
+ const lead=work.fresh?LEAD_BLOCKS:0,total=Math.max(1,work.target-work.start)+lead,index=work.first===null?0:Math.max(0,work.start-work.first)*INDEX_COST;
+ const scanned=work.height>=work.start?Math.min(total,work.height-work.start+lead):0,got=Math.max(scanned,Math.min(total,scanned+AHEAD_BLOCKS,work.bytes/BLOCK_BYTES));
+ const indexed=scanned||work.bytes?1:work.first===null?0:Math.min(1,Math.max(0,(work.height-work.first)/Math.max(1,work.start-work.first)));
+ const at=blocks=>Math.min(1,(index*indexed+DOWNLOAD_SHARE*got+(1-DOWNLOAD_SHARE)*blocks)/(index+total));
+ work.done=Math.max(work.done,at(scanned));return {done:work.done,next:Math.max(work.done,at(got))};
+}
+// Each pass downloads its first batch again: bytes count from the blocks already scanned.
+function workPass(target,height){
+ work.target=target;workHeight(height);work.bytes=height>=work.start?(height-work.start+(work.fresh?LEAD_BLOCKS:0))*BLOCK_BYTES:0;return workAt();
+}
+function workHeight(height){
+ if(!work||!Number.isSafeInteger(height))return;
+ if(height>1&&height<work.start&&work.first===null)work.first=Math.max(1,height-10000);
+ work.height=Math.max(work.height,height);
+}
+function workBytes(before,loaded){
+ if(!work)return;work.bytes=Math.max(work.bytes,before+loaded);
+ if(Date.now()-lastProgress<250)return;lastProgress=Date.now();
+ post({id:currentId,progress:{phase:'syncing',height:Math.max(work.height,1),start:work.start,target:work.target,...workAt()}});
+}
 async function health(node){
  if(!NODES.includes(node))throw Error('Invalid node');
  const response=await self.fetch(node+'/get_info');if(!response.ok)throw Error('Node unavailable');const data=await response.json();
@@ -84,18 +113,20 @@ async function scanPass(ms=CHECKPOINT_MS){
  stopRequested=false;const timer=setTimeout(()=>{stopRequested=true;void wallet.stopSyncing().catch(()=>{});},ms);
  try{await wallet.sync();}finally{clearTimeout(timer);}
 }
-async function syncWithRetry(id,primary,failover,persist){
+async function syncWithRetry(id,primary,failover,persist){try{return await syncPasses(id,primary,failover,persist);}finally{work=null;}}
+async function syncPasses(id,primary,failover,persist){
  const order=nodeOrder(primary,failover);
  let index=0,passes=0,retries=0,stalled=0,lastHeight=await wallet.getHeight(),lastError='',steady=false;
  // Progress counts from the restore height: a fresh wallet's own height starts at 1
  // while it still downloads the block-hash list below the restore height.
  scanStart=Math.max(lastHeight,typeof wallet.getRestoreHeight==='function'?await wallet.getRestoreHeight().catch(()=>0):0);
+ work={fresh:lastHeight<scanStart,first:null,start:scanStart,target:0,height:lastHeight,bytes:0,done:0};
  for(;;){
   const node=order[index%order.length];passes++;
   try{
    const target=await health(node);
    if(connectedNode!==node){await wallet.setDaemonConnection({uri:node,rejectUnauthorized:true},false);connectedNode=node;}
-   post({id,progress:{phase:'syncing',node,pass:passes,retries,height:lastHeight,target,start:scanStart}});
+   post({id,progress:{phase:'syncing',node,pass:passes,retries,height:lastHeight,target,start:scanStart,...workPass(target,lastHeight)}});
    if(!pauseRequested)await scanPass(steady?CHECKPOINT_LONG_MS:CHECKPOINT_MS);
    const height=await wallet.getHeight(),advanced=height>lastHeight;
    if(advanced){stalled=0;lastHeight=height;}
@@ -205,7 +236,7 @@ async function init(){
  importScripts('./monero-full-0.11.16.js');
  // Replace the library's general-purpose RPC dispatcher synchronously.
  self.onmessage=handle;
- self.postMessage=message=>{if(Array.isArray(message)&&message[1]==='onSyncProgress_balance'&&Date.now()-lastProgress>500){lastProgress=Date.now();post({id:currentId,progress:{phase:'syncing',height:message[2],start:scanStart||message[3],target:message[4]}});}};
+ self.postMessage=message=>{if(!Array.isArray(message)||message[1]!=='onSyncProgress_balance')return;workHeight(message[2]);if(Date.now()-lastProgress>250){lastProgress=Date.now();post({id:currentId,progress:{phase:'syncing',height:message[2],start:scanStart||message[3],target:message[4],...workAt()}});}};
  await self.initOneTime();loaded=true;
 }
 async function discardWallet(){

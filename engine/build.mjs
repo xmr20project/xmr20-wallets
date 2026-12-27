@@ -30,7 +30,7 @@ export const INSTALLED={
  'private-claim.worker.js':'f076c7f266dcf33233701381fa1eb9c07c41e20c9ea8981f7b524ed58241ff67',
  'holder.wasm':'686ee7553e0006d4cf2dd36f454257202aae6ab5fb08fa0555c1d7f2c0b816d9',
  'parameters-manifest.json':'1b1a27dcb1c4b3d93e4b38963c0b32595e44362a86296aa9445f468a51f1841b',
- 'native.worker.js':'86af0e2ecda2f005fe5f610bba081f7b9954cecfa64f5be571b6cd343d11ea6f',
+ 'native.worker.js':'e461107159ab9843551a2152b48b0b0611cc6fee0bf6bc03734fbca4d4f4f936',
  'native-carrier-guard.js':'230bb32be62d0447a2fbd851661399bdd89adaa01f6b068deab347802f40ddc9',
  'market-ordinary-guard.js':'64102da38aaf61f9b8a8a61490f79d4ef60d9e2f89ab70a1beb8df58013a033e',
  'native-carrier-transaction.js':'de9b9e92118d5abb66cc1d893364d3fcab4dbb9d7ab5220088cc100e6991d2b3',

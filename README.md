@@ -66,11 +66,12 @@ background runner); the live page offers the site's own wallet.
 
 The settlement is experimental and has not had an independent security review. Trade small amounts.
 
-## What's new in Chrome extension 0.1.184 (27 December 2026)
+## What's new in Chrome extension 0.1.185 (27 December 2026)
 
 - **A simpler Bridge screen**: From, To, the amount and how long it takes. The review shows one figure for all fees; "Fee details" has each one.
 - **Your last Monero balance and tokens show as soon as you unlock**, while the wallet checks for anything new. They are kept encrypted.
 - **The Monero sync always shows its percentage**, on the home page and on the Monero balance screen.
+- **The percentage moves from the first seconds** and keeps moving: it counts downloads as well as scanned blocks.
 - **Sync all wallets** in Settings: every Monero wallet once, when you tap it.
 - **A clear message** when an account has no XMR for the Monero network fee.
 
@@ -321,7 +322,7 @@ Since 0.1.145:
 The [Releases page](https://github.com/xmr20project/xmr20-wallets/releases) has files you can use without building
 anything:
 
-- **`XMR20-Wallet-0.1.184.zip`**: the Chrome extension as released. Unzip it and load it in
+- **`XMR20-Wallet-0.1.185.zip`**: the Chrome extension as released. Unzip it and load it in
   `chrome://extensions` ([step-by-step guide](INSTALL.md)).
 - **`xmr20-cli-0.5.6.zip`**: the terminal wallet with its engine already built. You need Node.js 22, then
   `npm install`, `npm run setup` and `./xmr20` ([steps](cli/README.md#ready-made-download)).

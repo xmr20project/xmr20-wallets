@@ -66,6 +66,7 @@ import {createPriceClient,tokenUsd,tokenPortfolio,usd,currentQuote} from '../../
 import {normalizePreferences,idleExpired,AUTO_LOCK_OPTIONS,timeoutLabel} from '../../engine/shared/preferences.js';
 import {createWorkerClient} from '../../engine/token/worker-client.js';
 import {createNativeScanCache,nativeScanKey} from '../../engine/token/native-scan-cache.js';
+import {createGlide,reportOf} from './sync-glide.js';
 import {MONERO_NODES,preferredMoneroNode,moneroNodeLabel,moneroNodeHost,scanProgress,scanEtaLabel} from '../../engine/monero/monero-node.js';
 import {resolveWalletRestoreHeight,XMR20_MONERO_START} from './monero-birthday.js';
 import {restoreHeightForDate} from './restore-height.js';
@@ -189,9 +190,9 @@ async function autoCatchUp({force=false}={}){
  if(!force&&!cache.xmr?.saved&&cache.xmr?.address===a.xmr&&Number.isSafeInteger(cache.xmr.updatedAt)&&Date.now()-cache.xmr.updatedAt<SYNC_EVERY_MS)return;
  const key=nativeScanKey(a),saved=key?await scanCache.load(key):null;
  if(!saved&&!(a.height>=XMR20_MONERO_START))return;
- xmrSyncing++;xmrRowNote(syncingNote());
+ xmrSyncBegins();
  try{const result=await nativeSync(e,await nativeOpen(e));if(e===epoch&&account()?.id===a.id&&result&&screen==='home')render();}catch{/* the manual Sync button reports problems */}
- finally{xmrSyncing--;if(!xmrSyncing)xmrRowNote(xmrNote());}
+ finally{xmrSyncEnds();}
 }
 function applyDefaultRestoreHeights(){
  let changed=false;
@@ -218,7 +219,6 @@ function renderScanProgress(p){
  if(!scan.startedAt||scan.start!==p.start)scan={...scan,startedAt:Date.now(),start:p.start};
  const s=scanProgress({height:p.height,target:p.target,start:p.start,startedAt:scan.startedAt});if(!s)return;
  el.textContent=`${$('#sync-state')?'':`Scanning Monero · ${s.percent}% · `}${s.left.toLocaleString()} blocks left${s.eta!==null?' · '+scanEtaLabel(s.eta):''}${scan.node?' · '+moneroNodeLabel(scan.node):''}`;
- const bar=$('#sync-bar');if(bar){bar.style.width=s.percent+'%';bar.parentElement?.setAttribute('aria-valuenow',String(s.percent));}
 }
 // Scan with the preferred node, failing over automatically. The result records
 // which node finished so review and relay stay on the same chain view.
@@ -227,28 +227,32 @@ function renderScanProgress(p){
 let sendPreparing=0;
 async function readyToSend(e){sendPreparing++;try{const client=await nativeOpen(e);if(client.syncedAt&&Date.now()-client.syncedAt<60000)await nativeSyncLane.run(client,async()=>{});else await nativeSync(e,client);return client;}finally{sendPreparing--;}}
 async function callSynced(e,client,method,params){try{return await client.call(method,params,120000);}catch(error){if(!/sync incomplete/i.test(error?.message||''))throw error;sendPreparing++;try{await nativeSync(e,client);}finally{sendPreparing--;}return client.call(method,params,120000);}}
-async function nativeSync(e,client=null){const c=client||await nativeOpen(e);return nativeSyncLane.run(c,async()=>{same(e);scan={startedAt:0,start:null,node:''};xmrPercent=0;xmrSyncing++;xmrRowNote(syncingNote());try{let result=await c.call('sync',{node:c.opened?.node||nodeFor(),failover:true},SYNC_IDLE_MS,{idle:true});if(c.checkpointSaved)await c.checkpointSaved;same(e);
+// The percentage starts with the opening of the wallet, not with the first block.
+function xmrSyncBegins(){if(!xmrSyncing++)xmrGlide.start();}
+function xmrSyncEnds(){if(--xmrSyncing)return;xmrGlide.stop();xmrRowNote(xmrNote());paintRowSync();}
+async function nativeSync(e,client=null){xmrSyncBegins();try{return await nativeSyncOnce(e,client);}finally{xmrSyncEnds();}}
+async function nativeSyncOnce(e,client){const c=client||await nativeOpen(e);return nativeSyncLane.run(c,async()=>{same(e);scan={startedAt:0,start:null,node:''};let result=await c.call('sync',{node:c.opened?.node||nodeFor(),failover:true},SYNC_IDLE_MS,{idle:true});if(c.checkpointSaved)await c.checkpointSaved;same(e);
  // Once per opened Monero wallet, the worker's local coin check (no transaction lookups at the node) releases XMR20
  // carrier change that the coin guard froze as unreadable (and keeps XN1 carriers frozen); the balance is then re-read.
  if(!c.carriersChecked){c.carriersChecked=true;try{await c.call('checkCarriers',{node:result.node||nodeFor(),carrierLookup:'local'},120000);same(e);result=await c.call('sync',{node:result.node||nodeFor(),failover:true},SYNC_IDLE_MS,{idle:true});if(c.checkpointSaved)await c.checkpointSaved;same(e);}catch(error){if(/^Wallet changed/.test(error?.message||''))throw error;}}
- c.opened={...c.opened,node:result.node,height:result.height};c.syncedAt=Date.now();cache.xmr=result;rememberSession();keepXmr(result);return result;}finally{xmrSyncing--;if(!xmrSyncing){xmrRowNote(xmrNote());paintRowSync();}}});}
+ c.opened={...c.opened,node:result.node,height:result.height};c.syncedAt=Date.now();cache.xmr=result;rememberSession();keepXmr(result);return result;});}
 // While XMR syncs, the home Monero row says so; the XMR20 token scan's own "Syncing · N%" on that row is left as it is.
 let xmrSyncing=0;
 // How far the running sync is; kept, so a redrawn row or a screen opened meanwhile shows it at once. It never goes back.
-let xmrPercent=0;
-function syncingNote(){return quietSync()?'Syncing':'Syncing · '+xmrPercent+'%';}
+const xmrGlide=createGlide(()=>{if(!xmrSyncing)return;xmrRowNote(syncingNote());paintRowSync();paintSyncPanel();});
+function syncingNote(){return quietSync()?'Syncing':xmrGlide.text?'Syncing · '+xmrGlide.text:'Connecting…';}
 // After the first sync since unlocking, a sync shows plain "Syncing" (no percentage or bar).
 let unlockedAt=0;
 function quietSync(){const x=cache.xmr;if(x==null||x.saved)return false;if(!unlockedAt)return true;const t=new Date(x.updatedAt).getTime();return Number.isFinite(t)&&t>=unlockedAt;}
 function xmrNote(){const a=account();return cache.xmr==null?(a?.xmrSeed?(xmrSyncing?syncingNote():'Tap to sync'):'Private balance'):xmrSyncing?syncingNote():receivingXmr()?'Receiving '+receivingXmr().amount:'Last synced '+syncedWhen(cache.xmr.updatedAt);}
 function syncedWhen(at,now=new Date()){const d=new Date(at);return d.toDateString()===now.toDateString()?d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString([],{month:'short',day:'numeric'});}
 function xmrRowNote(text){const note=app.querySelector('#asset-xmr .asset-value small:last-child');if(note&&!note.querySelector('.coin-syncing'))note.textContent=text;}
-function xmrRowProgress(p){if(!xmrSyncing||!p||!Number.isSafeInteger(p.height)||!Number.isSafeInteger(p.target))return;const s=scanProgress({height:p.height,target:p.target,start:p.start,startedAt:scan.startedAt||Date.now()});if(!s)return;xmrPercent=Math.max(xmrPercent,s.percent);xmrRowNote(syncingNote());paintRowSync();paintSyncPanel();}
+function xmrRowProgress(p){const r=xmrSyncing?reportOf(p):null;if(r)xmrGlide.report(r.done,r.next,r.blocks);}
 function oneShot(file,action,args){const c=workerClient(file);return c.call(action,args).finally(()=>c.close());}
 function header(){const a=account();return `<header class="top"><div class="brand">xm</div><button class="account" id="accounts"><span class="eyebrow">XMR20 WALLET</span><strong>${esc(a?.name||'Your keys. Your wallet.')} <span>⌄</span></strong></button><button class="icon-btn" id="expand" aria-label="Open full wallet">${icon('expand')}</button>${vault?`<button class="icon-btn" id="lock" aria-label="Lock wallet">${icon('lock')}</button>`:''}</header>`;}
 function footer(){return `<nav class="bottom" aria-label="Main navigation">${[['home','home','Wallet'],['activity','clock','Activity'],['explore','search','Explore'],['settings','settings','Settings']].map(([id,i,label])=>`<button class="nav ${screen===id||id==='home'&&(screen==='collectible'||screen==='swap'||screen==='buy')?'active':''}" id="nav-${id}">${icon(i)}<span>${label}</span></button>`).join('')}</nav>`;}
 // The Monero row while the wallet's tokens are still being read: first the XMR scan, then the token scan.
-const rowSync=st=>xmrSyncing?{text:'Syncing · '+xmrPercent+'%',pct:xmrPercent}:{text:'Tokens · '+(st.pct??0)+'%',pct:st.pct??0};
+const rowSync=st=>xmrSyncing?{text:xmrGlide.text?'Syncing · '+xmrGlide.text:'Connecting…',pct:xmrGlide.value}:{text:st.pct==null?'Tokens…':'Tokens · '+st.pct+'%',pct:st.pct??0};
 function paintRowSync(){const text=$('#row-sync');if(!text)return;const now=rowSync(pf().syncStatus());text.textContent=now.text;const bar=$('#row-bar');if(bar)bar.style.width=Math.max(3,now.pct)+'%';}
 // XMR20 held on Monero (open and private) is a row in the Monero section of the token list, next to
 // the other Monero rows; with no Monero section yet one is created ahead of Solana (replacing the empty-list note).
@@ -260,7 +264,7 @@ function placeMoneroTokens(){
  // Owner, 28 Oct: while Monero is being scanned for tokens, the Monero row says so (not a separate token row).
  const st=pf().syncStatus(),xmr=app.querySelector('#asset-xmr');
  if(st.syncing){const empty=app.querySelector('#token-sections > .empty');if(empty)empty.innerHTML='<strong>Looking for your tokens…</strong>Monero is syncing. Your tokens appear here when it finishes.';}
- if(st.syncing&&xmr){const note=xmr.querySelector('.asset-value small:last-child');if(note)note.innerHTML=`<span class="coin-syncing"><span class="pf-spin" aria-hidden="true"></span><span id="row-sync">${rowSync(st).text}</span></span>`;xmr.querySelector('.asset-info')?.insertAdjacentHTML('beforeend',`<span class="pf-bar coin-sync" role="progressbar" aria-label="Monero sync"><i id="row-bar" style="width:${Math.max(3,rowSync(st).pct)}%"></i></span>`);}
+ if(st.syncing&&xmr){const note=xmr.querySelector('.asset-value small:last-child');if(note)note.innerHTML=`<span class="coin-syncing"><span class="pf-spin" aria-hidden="true"></span><span id="row-sync">${rowSync(st).text}</span></span>`;xmr.querySelector('.asset-info')?.insertAdjacentHTML('beforeend',`<span class="pf-bar coin-sync" role="progressbar" aria-label="Monero sync"><i id="row-bar"></i></span>`);paintRowSync();}
  pf().bind();
 }
 // Send, Bridge and Receive list every asset by chain and open the right flow for it.
@@ -699,11 +703,11 @@ function nativePanel(){const a=account();const last=cache.xmr?.updatedAt?new Dat
 async function panelSyncs(a){if(!a?.xmrSeed||busy)return false;if(xmrSyncing)return true;if(cache.xmr&&!cache.xmr.saved)return false;const key=nativeScanKey(a);return a.height>=XMR20_MONERO_START||Boolean(key&&await scanCache.load(key));}
 function paintSyncPanel(){
  const state=$('#sync-state');if(!state)return;const on=xmrSyncing>0||panelSyncing;
- state.hidden=!on;$('#sync-pct').textContent=xmrPercent+'%';$('#sync').hidden=on;$('#stop-sync').hidden=!on;
- const bar=$('#sync-bar');bar.parentElement.hidden=!on;bar.style.width=xmrPercent+'%';bar.parentElement.setAttribute('aria-valuenow',String(xmrPercent));}
+ state.hidden=!on;$('#sync-pct').textContent=xmrGlide.text||'Connecting…';$('#sync').hidden=on;$('#stop-sync').hidden=!on;
+ const bar=$('#sync-bar');bar.parentElement.hidden=!on;bar.style.width=xmrGlide.value+'%';bar.parentElement.setAttribute('aria-valuenow',String(Math.floor(xmrGlide.value)));}
 let panelSyncing=false;
 async function syncInPanel(){
- if(panelSyncing)return;const e=epoch;panelSyncing=true;if(!xmrSyncing)xmrPercent=0;if($('#error'))$('#error').textContent='';if($('#stop-sync'))$('#stop-sync').disabled=false;paintSyncPanel();let failed='';
+ if(panelSyncing)return;const e=epoch;panelSyncing=true;if($('#error'))$('#error').textContent='';if($('#stop-sync'))$('#stop-sync').disabled=false;paintSyncPanel();let failed='';
  try{await nativeSync(e);cache.nativePrices=await nativePriceClient.load();}catch(error){failed=error?.message||'Could not sync. Try again.';}
  panelSyncing=false;if(e!==epoch||!vault)return;
  if($('#sync-state')&&!busy){if(failed){paintSyncPanel();$('#progress').textContent='';$('#error').textContent=failed;}else nativePanel();}
@@ -1145,19 +1149,19 @@ async function syncNow(){
 let allSync=null;
 const syncAllAccounts=()=>(vault?.accounts||[]).filter(b=>b?.xmrSeed&&b.xmr);
 function syncAllText(){const s=allSync;if(!s)return 'One time, one wallet after another';
- if(s.running)return `${s.stop?'Stopping…':`Wallet ${s.index} of ${s.total} · ${s.percent}% · tap to stop`}`;
+ if(s.running)return `${s.stop?'Stopping…':`Wallet ${s.index} of ${s.total} · ${s.glide?.text||'connecting…'} · tap to stop`}`;
  return s.stop?`Stopped · ${s.done} of ${s.total} synced`:s.failed.length?`${s.done} of ${s.total} synced · not ${s.failed.join(', ')}`:`All ${s.total} wallets synced`;}
 function paintSyncAll(){const el=$('#sync-all small');if(el)el.textContent=syncAllText();}
 async function syncAllWallets(){
  if(allSync?.running){allSync.stop=true;for(const c of allSync.workers)c.close();if(allSync.index===1)native?.notify('stop');paintSyncAll();return;}
  const e=epoch,first=account(),list=syncAllAccounts().sort((x,y)=>(y.id===first?.id)-(x.id===first?.id));if(!list.length)return;
- const s=allSync={running:true,stop:false,index:0,total:list.length,percent:0,done:0,failed:[],workers:new Set()},ended=()=>s.stop||e!==epoch||!vault;
- const at=(half,p)=>{const v=scanProgress({height:p?.height,target:p?.target,start:p?.start,startedAt:Date.now()});if(v)s.percent=Math.max(s.percent,Math.min(99,Math.round((half*100+v.percent)/2)));paintSyncAll();};
+ const s=allSync={running:true,stop:false,index:0,total:list.length,done:0,failed:[],workers:new Set()},ended=()=>s.stop||e!==epoch||!vault;
+ const glide=createGlide(paintSyncAll),at=(half,p)=>{const r=reportOf(p);if(r)glide.report(half*50+r.done/2,half*50+r.next/2,r.blocks);};s.glide=glide;
  try{for(const b of list){
-  if(ended())break;s.index++;s.percent=0;paintSyncAll();
+  if(ended())break;s.index++;glide.start();
   try{if(b.id===first?.id)await syncFirst(e,at,ended);else await syncOther(e,b,at,ended,s.workers);if(!ended())s.done++;}
   catch(error){if(!ended())s.failed.push(b.name);}}}
- finally{s.stop=s.stop||e!==epoch||!vault;s.running=false;s.workers.clear();if(!vault)allSync=null;paintSyncAll();}}
+ finally{s.stop=s.stop||e!==epoch||!vault;s.running=false;glide.stop();s.workers.clear();if(!vault)allSync=null;paintSyncAll();}}
 // The account in use syncs in its open workers, as with the Sync button.
 async function syncFirst(e,at,ended){
  const listen=p=>at(0,p);nativeProgressListeners.add(listen);void pf()?.refresh();
