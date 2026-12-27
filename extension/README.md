@@ -1,9 +1,9 @@
-# extension/ — XMR20 Wallet for Chrome
+# extension/ — Mordinals Wallet for Chrome
 
-Latest ready-made version: **0.1.187** ([install guide](../INSTALL.md)). The source in this folder is the same version:
-`npm run build:extension` builds 0.1.187.
+Latest ready-made version: **0.1.188** ([install guide](../INSTALL.md)). The source in this folder is the same version:
+`npm run build:extension` builds 0.1.188.
 
-The XMR20 Wallet browser extension. It works in Chrome, Brave and Edge. It holds XMR, Mordinals and other XMR721 NFTs,
+The Mordinals Wallet browser extension. It works in Chrome, Brave and Edge. It holds XMR, Mordinals and other XMR721 NFTs,
 XMR20 tokens on Monero, and SOL and Solana tokens. It swaps between them and bridges tokens between the two chains.
 
 > **Experimental, real funds on mainnet, no independent security review.** Use small amounts you can afford to lose.
@@ -19,17 +19,17 @@ XMR20 tokens on Monero, and SOL and Solana tokens. It swaps between them and bri
    npm run build:extension
    ```
 
-   This makes the folder `extension/dist` and compares every file with the released 0.1.187.
+   This makes the folder `extension/dist` and compares every file with the released 0.1.188.
 3. In Chrome, open `chrome://extensions` and switch on **Developer mode** (top right).
 4. Click **Load unpacked** and choose `extension/dist` (the folder that contains `manifest.json`).
-5. Pin **XMR20 Wallet** from the puzzle-piece menu, open it, and create or import a wallet.
+5. Pin **Mordinals Wallet** from the puzzle-piece menu, open it, and create or import a wallet.
 
 Chrome runs the wallet from that folder, so don't delete or move it. The extension ID stays the same
 (`jigbpnljnmbbkebaopbnnhmiafgnofla`) because `manifest.json` carries the extension's public key.
 
 ## Install from a release zip
 
-You can use a ready-made zip instead: `XMR20-Wallet-0.1.187.zip` from the
+You can use a ready-made zip instead: `XMR20-Wallet-0.1.188.zip` from the
 [Releases page](https://github.com/xmr20project/xmr20-wallets/releases). [INSTALL.md](../INSTALL.md) has the steps with
 pictures:
 
@@ -39,9 +39,9 @@ pictures:
 ## Update to a newer build
 
 Put the new files into the **same folder**, either by rebuilding or by unzipping over it. Then click **Reload** on the
-XMR20 Wallet card in `chrome://extensions`. Your wallets stay.
+Mordinals Wallet card in `chrome://extensions`. Your wallets stay.
 
-**Never click "Remove":** removing the extension deletes the wallets saved in it. If you already have XMR20 Wallet
+**Never click "Remove":** removing the extension deletes the wallets saved in it. If you already have Mordinals Wallet
 loaded from another folder, update that one instead of loading a second copy.
 
 ## Layout
@@ -70,7 +70,7 @@ The engine shared with the website wallet and the CLI (token engine, Monero work
 - `background.js`, `sync-runner.js`, `runner-host.js` and `market-runner.html` with `background/build.mjs`;
 - `vendor/` with `../engine/build.mjs` (token workers, holder engine, Monero worker) and the Mordinals worker.
 
-It then compares every file in `dist/` with `release.json`, the SHA-256 of each file of the released 0.1.187, and stops
+It then compares every file in `dist/` with `release.json`, the SHA-256 of each file of the released 0.1.188, and stops
 with an error if any file differs.
 
 `npm run build:market` rebuilds `prebuilt/market-wallet.js` and `prebuilt/market-runner.js` from `src/` and checks them
@@ -86,7 +86,7 @@ change the bundles, so each set keeps its own `package-lock.json` and `npm run s
 
 ## Reproducing the release
 
-Built from this source, all 57 files of 0.1.187 are byte-identical to the release.
+Built from this source, all 57 files of 0.1.188 are byte-identical to the release.
 
 `vendor/holder.wasm` is kept prebuilt; [`../engine/holder-wasm/README.md`](../engine/holder-wasm/README.md) has its
 source and rebuild steps.
@@ -97,7 +97,7 @@ source and rebuild steps.
 npm run package:store
 ```
 
-Makes `extension/store/XMR20-Wallet-<version>-chrome-web-store.zip` from `extension/dist`: the same files, with a
+Makes `extension/store/Mordinals-Wallet-<version>-chrome-web-store.zip` from `extension/dist`: the same files, with a
 manifest for the store (no `key`, so the store assigns its own extension ID; the store name and description; no local
 development addresses). `--dist <folder>` packages another unpacked build, such as the release zip's folder.
 

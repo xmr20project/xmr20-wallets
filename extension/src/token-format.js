@@ -492,7 +492,7 @@ ${historyHTML(r)}
    if(moneroLike){if(!pub)throw Error('Private transfers go to the receiver’s private address (xmr20p1…), not their Monero address. Ask them for it, or send openly to their Monero address.');
     let found=null;if(mainAddr){setProgress('Looking up this Monero address’s XMR20 owner key…');found=(await postR('lookupAddress',{monero:entered})).certificate;same(e);}
     if(found){if(found.monero!==entered||!verifyCertificate(found,{network:net,domain:w.domain}))throw Error('The XMR20 owner key published for this Monero address is not signed by it for this token ledger. Nothing was sent.');to=found.ownerKey;}
-    else{let held;try{held=await w.client.call('addressOwner',{address:entered},60000);}catch(err){if(/not active|Unknown action/.test(String(err?.message||err)))throw Error(mainAddr?'This Monero address has not set up XMR20 tokens yet. Ask the receiver to open their XMR20 Wallet once, then try again.':'Use the receiver’s main Monero address.');throw err;}
+    else{let held;try{held=await w.client.call('addressOwner',{address:entered},60000);}catch(err){if(/not active|Unknown action/.test(String(err?.message||err)))throw Error(mainAddr?'This Monero address has not set up XMR20 tokens yet. Ask the receiver to open their Mordinals Wallet once, then try again.':'Use the receiver’s main Monero address.');throw err;}
      same(e);to=held.owner;heldAtAddress=true;}
     setProgress('');}
    else if(!addrOk(entered))throw Error(pub?'Enter the recipient’s Monero address.':'Enter the recipient’s private address (xmr20p1…).');if(atomic(raw)<=0n)throw Error('Enter an amount.');

@@ -1,4 +1,4 @@
-// XMR20 Wallet: the background side of the sync runner (sync-runner.js). The runner lives in the wallet's offscreen page
+// Mordinals Wallet: the background side of the sync runner (sync-runner.js). The runner lives in the wallet's offscreen page
 // (market-runner.html, shared with the market runner; market-runner-control.js opens and closes it). Offscreen pages only
 // have chrome.runtime, so the runner asks here for the active account, for its recovery phrase when it opens a worker, and
 // whether the session it started under is still the unlocked one. Accepted from that page only. Nothing is stored but the

@@ -48,9 +48,9 @@ export function createSiteBroker({chrome,readSession,unlock,readVault,sign,signC
   const source=siteSender(sender,{jointBridge,nativeMarket,moneroMarket});if(m?.channel!=='xmr20-site')throw Error('Unsupported request.');
   const moneroMarketSource=moneroMarket&&source.origin===MONERO_MARKET_ORIGIN;
   // A dedicated market origin may only use the market actions; when the market page lives on the site itself, the site's own actions stay available.
-  if(moneroMarketSource&&MONERO_MARKET_ORIGIN!=='https://xmr20.org'&&!['ping','connectMonero','status','disconnect','result','openMoneroMarket','market'].includes(m.action))throw Error('Use XMR20 Wallet to review market operations.');
+  if(moneroMarketSource&&MONERO_MARKET_ORIGIN!=='https://xmr20.org'&&!['ping','connectMonero','status','disconnect','result','openMoneroMarket','market'].includes(m.action))throw Error('Use Mordinals Wallet to review market operations.');
   if(source.origin===MARKET_READ_ORIGIN&&!['ping','connect','status','disconnect','result'].includes(m.action))throw Error('The local market may only connect and read the public account.');
-  if(source.origin===MARKET_ORIGIN&&!['ping','connect','connectMonero','status','disconnect','result','openMarket',...(moneroMarket?['openMoneroMarket','market']:[]),...(source.origin===SITE_ORIGIN?['openXmr721','openMordinals','payXmr','signXmrText','resume']:[])].includes(m.action))throw Error('Use XMR20 Wallet to review market operations.');
+  if(source.origin===MARKET_ORIGIN&&!['ping','connect','connectMonero','status','disconnect','result','openMarket',...(moneroMarket?['openMoneroMarket','market']:[]),...(source.origin===SITE_ORIGIN?['openXmr721','openMordinals','payXmr','signXmrText','resume']:[])].includes(m.action))throw Error('Use Mordinals Wallet to review market operations.');
   if(m.action==='connectMonero'&&!(nativeMarket&&source.origin===MARKET_ORIGIN)&&!moneroMarketSource)throw Error('Monero connection is only available to the configured market.');
   if(m.action==='ping')return {name:'XMR20 Wallet',version:chrome.runtime.getManifest().version,jointBridge,nativeMarket,moneroMarket,payXmr:true,signXmrText:true,payProof:true,resume:true};
   const state=await load(),session=await clean(state);
@@ -87,32 +87,32 @@ export function createSiteBroker({chrome,readSession,unlock,readVault,sign,signC
    return {done:false};
   }
   if(m.action==='openMoneroMarket'){
-   if(!moneroMarketSource||!grant||!session||grant.sessionId!==session.id||!grant.account.monero||session.activeId!==grant.account.id)throw Error('Connect the selected XMR20 Wallet account to this market first.');
+   if(!moneroMarketSource||!grant||!session||grant.sessionId!==session.id||!grant.account.monero||session.activeId!==grant.account.id)throw Error('Connect the selected Mordinals Wallet account to this market first.');
    state.markets??={};await pruneMarkets(state,session);
    const mine=Object.values(state.markets).find(r=>r.kind==='monero-market'&&same(r,source));
    if(mine)return {opened:true,account:grant.account,existing:true};
-   if(Object.keys(state.markets).length)throw Error('Continue or close the existing XMR20 Wallet market window first.');
+   if(Object.keys(state.markets).length)throw Error('Continue or close the existing Mordinals Wallet market window first.');
    const id=uuid(),window=await chrome.windows.create({url:MW()+'?request='+id,type:'popup',width:420,height:760});
    state.markets[id]={...source,id,kind:'monero-market',market:{view:'monero-market'},account:grant.account,moneroOnly:true,sessionId:session.id,windowId:window.id,approvalTabId:window.tabs[0].id};await save(state);
    return {opened:true,account:grant.account};
   }
   if(m.action==='market'){
-   if(!moneroMarketSource||!grant||!session||grant.sessionId!==session.id||session.activeId!==grant.account.id)throw Error('Connect the selected XMR20 Wallet account to this market first.');
+   if(!moneroMarketSource||!grant||!session||grant.sessionId!==session.id||session.activeId!==grant.account.id)throw Error('Connect the selected Mordinals Wallet account to this market first.');
    state.markets??={};await pruneMarkets(state,session);await save(state);
    const r=Object.values(state.markets).find(r=>r.kind==='monero-market'&&same(r,source)&&r.sessionId===session.id&&r.account.id===grant.account.id);
-   if(!r)throw Error('Open the market in XMR20 Wallet first.');
+   if(!r)throw Error('Open the market in Mordinals Wallet first.');
    if(typeof m.method!=='string'||!/^[a-zA-Z]{1,24}$/.test(m.method)||(m.id!==undefined&&!/^[A-Za-z0-9_-]{1,96}$/.test(String(m.id)))||(m.body!==undefined&&(typeof m.body!=='object'||m.body===null||JSON.stringify(m.body).length>4096)))throw Error('Malformed market request.');
    const reply=await marketHosts.request(r.id,{method:m.method,id:m.id,body:m.body},45000);
    if(reply.error)throw Object.assign(Error(reply.error),{status:reply.status});
    return reply.value;
   }
   if(m.action==='openMarket'){
-   if(!nativeMarket||source.origin!==MARKET_ORIGIN||!grant||!session||grant.sessionId!==session.id||!grant.account.monero||session.activeId!==grant.account.id)throw Error('Connect the selected XMR20 Wallet account to this market first.');
+   if(!nativeMarket||source.origin!==MARKET_ORIGIN||!grant||!session||grant.sessionId!==session.id||!grant.account.monero||session.activeId!==grant.account.id)throw Error('Connect the selected Mordinals Wallet account to this market first.');
    const market=marketLaunch(m.market);state.markets??={};
    await pruneMarkets(state,session);
    // One market host per unlocked wallet, across website tabs. Keep its private
    // worker and in-progress trade intact instead of starting a second signer.
-   if(Object.keys(state.markets).length)throw Error('Continue or close the existing XMR20 Wallet market window first.');
+   if(Object.keys(state.markets).length)throw Error('Continue or close the existing Mordinals Wallet market window first.');
    const id=uuid(),window=await chrome.windows.create({url:chrome.runtime.getURL('market.html')+'?request='+id,type:'popup',width:1100,height:850});
    state.markets[id]={...source,id,market,account:grant.account,moneroOnly:grant.moneroOnly===true,sessionId:session.id,windowId:window.id,approvalTabId:window.tabs[0].id};await save(state);
    return {opened:true,account:grant.account};
@@ -128,8 +128,8 @@ export function createSiteBroker({chrome,readSession,unlock,readVault,sign,signC
   if(payment){request.payment=payment;request.expires=now()+600000;}
   if(textSign){request.signText=textSign;request.expires=now()+600000;}
   if(m.action==='openXmr721'||m.action==='openMordinals'){
-   if(!grant||!session||grant.sessionId!==session.id||!grant.account.monero)throw Error('Sign in with XMR20 Wallet on this page first.');
-   if(session.activeId!==grant.account.id)throw Error('Select '+grant.account.name+' in XMR20 Wallet, then try again.');
+   if(!grant||!session||grant.sessionId!==session.id||!grant.account.monero)throw Error('Sign in with Mordinals Wallet on this page first.');
+   if(session.activeId!==grant.account.id)throw Error('Select '+grant.account.name+' in Mordinals Wallet, then try again.');
    if(m.action==='openXmr721'){if(typeof m.record!=='string'||!/^(?:[0-9a-f]{2}){1,1000}$/.test(m.record))throw Error('Malformed XMR721 record.');request.record=m.record;request.expires=now()+1800000;}
   }
   const window=await chrome.windows.create({url:chrome.runtime.getURL(['openBridge','openXmr721','openMordinals','payXmr','signXmrText'].includes(m.action)?'popup.html':'approval.html')+'?request='+id,type:'popup',width:420,height:740});
@@ -138,7 +138,7 @@ export function createSiteBroker({chrome,readSession,unlock,readVault,sign,signC
  async function internal(m,sender){
   if(nativeMarket&&['openNativeSend','openNativeBridge','openNativeConvert'].includes(m.action)){
    // The background attaches this ID to messages from one live runtime port.
-   if(!popupSender(sender)||!nativePopupAlive(sender.nativePopupId)||Object.keys(m).sort().join(',')!=='action,channel')throw Error('Open native sends from XMR20 Wallet.');
+   if(!popupSender(sender)||!nativePopupAlive(sender.nativePopupId)||Object.keys(m).sort().join(',')!=='action,channel')throw Error('Open native sends from Mordinals Wallet.');
    const state=await load(),session=await clean(state);if(!session)throw Error('Unlock your Monero wallet first.');
    const vault=await readVault(session),a=vault.accounts.find(a=>a.id===session.activeId);
    if(!a?.xmrSeed||!a.xmr||a.watch)throw Error('Choose a Monero wallet with its recovery keys.');
@@ -176,7 +176,7 @@ export function createSiteBroker({chrome,readSession,unlock,readVault,sign,signC
    }
    if(m.action!=='marketKeys')throw Error('Unsupported wallet market action.');
    const vault=await readVault(session),a=vault.accounts.find(a=>a.id===r.account.id);
-   if(!a?.xmrSeed||a.watch||(!r.moneroOnly&&a.sol!==r.account.solana)||a.xmr!==r.account.monero)throw Error('Recover this account in XMR20 Wallet before trading.');
+   if(!a?.xmrSeed||a.watch||(!r.moneroOnly&&a.sol!==r.account.solana)||a.xmr!==r.account.monero)throw Error('Recover this account in Mordinals Wallet before trading.');
    const current=await readSession();if(!alive()||!current||current.id!==session.id||current.activeId!==r.account.id)throw Error('Wallet changed or locked.');
    // Bound packaged wallet document only. Never stored in requests/results and
    // never reachable from onMessageExternal or the website connection result.
@@ -223,7 +223,7 @@ export function createSiteBroker({chrome,readSession,unlock,readVault,sign,signC
    if(!session||session.id!==r.sessionId||grant?.sessionId!==session.id||grant.account.id!==r.accountId)throw Error('Wallet connection changed. Connect again.');
    const tab=await chrome.tabs.get(r.tabId);if(new URL(tab.url).origin!==r.origin)throw Error('The requesting website has changed.');
    const vault=await readVault(session),a=vault.accounts.find(a=>a.id===r.accountId);
-   if(!a?.xmrSeed||a.watch||a.xmr!==grant.account.monero)throw Error('Recover this Monero account in XMR20 Wallet first.');
+   if(!a?.xmrSeed||a.watch||a.xmr!==grant.account.monero)throw Error('Recover this Monero account in Mordinals Wallet first.');
    const current=await readSession();if(!current||current.id!==session.id)throw Error('Wallet locked. Connect again.');
    if(m.action==='view')return {origin:r.origin,xmr721:r.action,account:publicMoneroAccount(a),record:r.record??null};
    if(m.action!=='done'||m.accountId!==r.accountId)throw Error('Unsupported approval result.');

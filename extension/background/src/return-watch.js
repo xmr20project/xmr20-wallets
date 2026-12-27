@@ -30,7 +30,7 @@ export async function checkReturnWatches({fetcher=fetch,now=Date.now}={}){
   if(!returnIsReady(report,watch,nonce))continue;
   watch.notified=true;changed=true;
   try{await chrome.action.setBadgeBackgroundColor({color:'#ff813d'});await chrome.action.setBadgeText({text:'1'});}catch{}
-  try{chrome.notifications?.create('xmr20-return-'+nonce,{type:'basic',iconUrl:'icons/128.png',title:'Your XMR20 return is ready',message:'Monero confirmed your return of '+watch.amount+' '+watch.symbol+'. Open XMR20 Wallet, go to Bridge and press Resume return to finish it. No new Monero step is needed.',priority:2});}catch{}
+  try{chrome.notifications?.create('xmr20-return-'+nonce,{type:'basic',iconUrl:'icons/128.png',title:'Your XMR20 return is ready',message:'Monero confirmed your return of '+watch.amount+' '+watch.symbol+'. Open Mordinals Wallet, go to Bridge and press Resume return to finish it. No new Monero step is needed.',priority:2});}catch{}
  }
  if(changed)await saveReturnWatches(watches);
 }

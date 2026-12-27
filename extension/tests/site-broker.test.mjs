@@ -65,10 +65,10 @@ test('xmr20.org may open the Mordinals screens or one XMR721 record approval for
  const f=fixture(),record='ab'.repeat(40),code='a'.repeat(64);
  const local={url:'http://127.0.0.1:8893/',origin:'http://127.0.0.1:8893',frameId:0,tab:{id:3},documentId:'local'};
  await assert.rejects(f.external('openMordinals',{},local),/Use the extension/);
- await assert.rejects(f.external('openMordinals'),/Sign in with XMR20 Wallet/);await assert.rejects(f.external('openXmr721',{record}),/Sign in with XMR20 Wallet/);assert.equal(f.windows.size,0);
+ await assert.rejects(f.external('openMordinals'),/Sign in with Mordinals Wallet/);await assert.rejects(f.external('openXmr721',{record}),/Sign in with Mordinals Wallet/);assert.equal(f.windows.size,0);
  const c=await f.external('connect');await f.internal(c.requestId,'approve',{accountId:'account-a'});await f.external('result',c);
  for(const bad of [undefined,'','abc','AB'.repeat(4),'zz','ab'.repeat(1001)])await assert.rejects(f.external('openXmr721',{record:bad}),/Malformed XMR721 record/);
- f.accounts.push({...f.account,id:'account-b',name:'Second'});f.select('account-b');await assert.rejects(f.external('openMordinals'),/Select Account in XMR20 Wallet/);f.select('account-a');
+ f.accounts.push({...f.account,id:'account-b',name:'Second'});f.select('account-b');await assert.rejects(f.external('openMordinals'),/Select Account in Mordinals Wallet/);f.select('account-a');
  const r=await f.external('openXmr721',{record}),view=await f.internal(r.requestId,'view');
  assert.deepEqual(view,{origin:'https://xmr20.org',xmr721:'openXmr721',account:{id:'account-a',name:'Account',solana:null,monero:'public-monero',canSign:false,canSignMonero:true},record});
  assert.ok(!/SECRET|DISPOSABLE/.test(JSON.stringify(view)));
