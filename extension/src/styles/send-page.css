@@ -53,3 +53,18 @@ dialog#modal:has(.tk-page)>.modal-head>#close svg{width:22px;height:22px;fill:no
 .tk-copy:hover{background:#333336}
 .tk-copy svg{width:14px;height:14px;margin:0;fill:none;stroke:currentColor;stroke-width:1.8}
 dialog#modal:is(:has(.send-page),:has(.tk-page))>.modal-head>#close,dialog#modal:is(:has(.send-page),:has(.tk-page))>.modal-head>#close:focus{border:0;box-shadow:none}
+/* Bridge: the Send page with a direction switch. Its review and its result use the same page. */
+.bridge-page .pf-seg{margin:4px 0 0;padding:4px;gap:4px;border:0;border-radius:14px;background:#1c1c1d}
+.bridge-page .pf-seg button{height:42px;padding:0;justify-content:center;border-radius:11px;font-size:14px;font-weight:600;color:#8e8e93}
+.bridge-page .pf-seg button.on{background:#303033;color:#fff;box-shadow:none}
+.bridge-page .send-coin{margin:26px 0 24px}
+.bridge-page .send-amount{height:60px}
+.bridge-page .send-amount input{font-size:20px;font-weight:600}
+.bridge-note{margin:12px 0 0;font-size:13px;line-height:1.45;color:#8e8e93}
+.bridge-due{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:12px 14px;border-radius:14px;background:#1c1c1d;font-size:13px;color:#c7c7cc}
+dialog .bridge-due .text-btn{flex:none;margin:0}
+dialog#modal:has(.bridge-page)>.modal-foot>:is(#pf-approve,#pf-cancel,#pf-back.primary){grid-column:1/-1}
+@media(max-height:560px){.bridge-page .send-coin{margin:14px 0 12px}}
+.bridge-page .chain-badge{display:none}
+/* In a wide window these pages stand in the middle, over the wallet. */
+@media(min-width:500px){dialog#modal:is(:has(.send-page),:has(.tk-page)){margin:0 auto}}
