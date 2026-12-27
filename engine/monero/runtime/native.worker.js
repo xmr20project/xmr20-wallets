@@ -295,10 +295,15 @@ async function freshReceive(){
  for(let index=1;index<200;index++)if(!used.has(index)){const address=await wallet.getAddress(0,index);return /^8[1-9A-HJ-NP-Za-km-z]{94}$/.test(address)?{address,index}:null;}
  return null;
 }
+// Unspent coins of account 0 at a private receive address, for the token engine, which pays its fees with them.
+async function privateCoins(height){
+ const list=[];for(const o of await wallet.getOutputs({accountIndex:0,isSpent:false})){const i=o.getSubaddressIndex(),h=o.getTx()?.getHeight();if(i>0&&i<200&&h>0)list.push({txid:o.getTx().getHash(),height:h});}
+ return {asOf:height-1,list:list.sort((a,b)=>b.height-a.height).slice(0,200)};
+}
 async function snapshot(node){
  const target=await health(node),height=await wallet.getHeight();
  if(height<target-2)throw Error('Wallet sync incomplete');
- return {address:await wallet.getPrimaryAddress(),balanceRaw:String(await wallet.getBalance(0)),unlockedRaw:String(await wallet.getUnlockedBalance(0)),otherRaw:await otherAccounts(),receive:await freshReceive().catch(()=>null),height,target,node,updatedAt:Date.now(),network:'mainnet',synced:true,incoming:await incomingSummary(wallet).catch(()=>null)};
+ return {address:await wallet.getPrimaryAddress(),balanceRaw:String(await wallet.getBalance(0)),unlockedRaw:String(await wallet.getUnlockedBalance(0)),otherRaw:await otherAccounts(),receive:await freshReceive().catch(()=>null),privateCoins:await privateCoins(height).catch(()=>null),height,target,node,updatedAt:Date.now(),network:'mainnet',synced:true,incoming:await incomingSummary(wallet).catch(()=>null)};
 }
 async function handle({data}){
  if(!data||typeof data.id!=='string')return;

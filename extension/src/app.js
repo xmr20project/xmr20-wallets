@@ -235,7 +235,7 @@ async function nativeSyncOnce(e,client){const c=client||await nativeOpen(e);retu
  // Once per opened Monero wallet, the worker's local coin check (no transaction lookups at the node) releases XMR20
  // carrier change that the coin guard froze as unreadable (and keeps XN1 carriers frozen); the balance is then re-read.
  if(!c.carriersChecked){c.carriersChecked=true;try{await c.call('checkCarriers',{node:result.node||nodeFor(),carrierLookup:'local'},120000);same(e);result=await c.call('sync',{node:result.node||nodeFor(),failover:true},SYNC_IDLE_MS,{idle:true});if(c.checkpointSaved)await c.checkpointSaved;same(e);}catch(error){if(/^Wallet changed/.test(error?.message||''))throw error;}}
- c.opened={...c.opened,node:result.node,height:result.height};c.syncedAt=Date.now();cache.xmr=result;rememberSession();keepXmr(result);return result;});}
+ c.opened={...c.opened,node:result.node,height:result.height};c.syncedAt=Date.now();cache.xmr=result;rememberSession();keepXmr(result);pf()?.xmrSynced?.();return result;});}
 // While XMR syncs, the home Monero row says so; the XMR20 token scan's own "Syncing · N%" on that row is left as it is.
 let xmrSyncing=0;
 // How far the running sync is; kept, so a redrawn row or a screen opened meanwhile shows it at once. It never goes back.

@@ -1,8 +1,8 @@
 {
- "version": "0.1.186",
+ "version": "0.1.187",
  "files": {
   "THIRD-PARTY-NOTICES.txt": "b7eead03bc5364519d7f6b5d45418296aa2c32f665f86c0c09f069c8577cda41",
-  "app.js": "9c48f104bfe3be9c9c18fb4456966cca1b7ab11d6ff99cc2515fcd3e8d764070",
+  "app.js": "90566399c7668f5eb19c184280539d8a66949902f3b02f04f61533982f3f97d8",
   "approval.html": "7f31f2f900a2b35082dec6d213b38c6f066a5db136b6d3683e3c383e466eee40",
   "approval.js": "a79f1f84c7c202ecd4719e53a90684da170f6a7867e8480193f7a2713d1d2b0b",
   "background.js": "ae02071c31115c7ad7ab5460ee10ed6341fe054ce8cbbb565e8a2dcc3e4bf459",
@@ -12,7 +12,7 @@
   "icons/tokens/covert.png": "1de3604a8c4b2ce443a02e3f37ffded04c34de76ee6e472904ff2b0b591f83c2",
   "icons/tokens/xmr20.png": "c01cfd685926a4b017707bab7ee5322098169ec0bee8de569bc52e6b948594d8",
   "inscriptions/site-shell.css": "579a17028b03756977cf81c63f8dcd8be3d87f729432c084cf1d36a7f67bbd37",
-  "manifest.json": "bff4cf798b17c61067cfbe0deb10ae450e2273ef3576064aa1152895e1fc82b9",
+  "manifest.json": "193207c5b1a9c98d1762d8a1f55693b013820d168a15d6730426bdf866b4f16d",
   "market-entry.css": "6781757c7a3ba52754f619c5f826d3a06e8c3151400f05cf02b2a743433028c8",
   "market-entry.js": "4bc8f27750da6f5c0310ea3e56461ddfa4afb9e975112c3e63bafcda7888354d",
   "market-runner.html": "6621f5becc98f2e21538916896c48686da64206798d2aef26373fa8a577aec0b",
@@ -41,7 +41,7 @@
   "sync-runner.js": "733d9acbb2698a6995867150ce5b4b392f70a818ac2f425daa37d18751c8ba9e",
   "vendor/LICENSE.txt": "1ff271e3025cb8284c3ae3091ba19ee1dd1610cd984fddb98b582776de960127",
   "vendor/burn.worker.js": "63441e1088b754c735f82a4faa569d65f3b875749f356d63ac976a31f6d0b011",
-  "vendor/holder.wasm": "686ee7553e0006d4cf2dd36f454257202aae6ab5fb08fa0555c1d7f2c0b816d9",
+  "vendor/holder.wasm": "5e4a293eddd4c9ee927ff88d987bb3eac6af8262404ec092ed8a740e9f71ad1d",
   "vendor/joint-owner.worker.js": "d4fe5f2d9dd7c64c11836a48e11f7b8a01e6915a4ad1a065e29deaffb719551b",
   "vendor/joint-transferable.worker.js": "024062718d56bc4a7b741214c4d5bd5da7cd8278e09bdfbd88b9bc0322ea82d3",
   "vendor/keys.worker.js": "2caf4ffb60863f01109c8340e5217d00a921c992b74db357507f11274c8aca63",
@@ -50,13 +50,13 @@
   "vendor/monero-full-0.11.16.js": "2e53c27e4518c5e59ae9f6378550cd00c68bb0221d8ee751bd0a12cc39263c3e",
   "vendor/monero.worker.js.LICENSE.txt": "b56b6cbccbd5a0370d840ea4000f0267499febfdf00897d50e948aceb71d5d87",
   "vendor/mordinals.wasm": "b892485aa396a28d0f8f71210ba64423166419ffc71454a2f26dbc10b6435390",
-  "vendor/mordinals.worker.js": "327b63820e2cf5f978752e756171cd79ead49914046503ddd4cf986bef3a1610",
+  "vendor/mordinals.worker.js": "97f4eb3b869ab8686ce1fff7a8ff62d35ac682178a04cf9df1c0b8de7cfab625",
   "vendor/native-carrier-guard.js": "230bb32be62d0447a2fbd851661399bdd89adaa01f6b068deab347802f40ddc9",
   "vendor/native-carrier-transaction.js": "de9b9e92118d5abb66cc1d893364d3fcab4dbb9d7ab5220088cc100e6991d2b3",
-  "vendor/native.worker.js": "e461107159ab9843551a2152b48b0b0611cc6fee0bf6bc03734fbca4d4f4f936",
+  "vendor/native.worker.js": "32fd540225999d7c0911ad761fdd1c6394682f6d7d9ac7b38d458c6809cab19b",
   "vendor/parameters-manifest.json": "1b1a27dcb1c4b3d93e4b38963c0b32595e44362a86296aa9445f468a51f1841b",
   "vendor/private-claim.worker.js": "f076c7f266dcf33233701381fa1eb9c07c41e20c9ea8981f7b524ed58241ff67",
-  "vendor/private-holder.worker.js": "2747ddae040d61afec414a8cb968bc42fe141b37c0c53f018075b7fa9280fd8d",
+  "vendor/private-holder.worker.js": "b0192b1d573284490c629ef4cb0e118e0bdeb17358b904275e9053ed51d7e00f",
   "vendor/transfer.worker.js": "5cd4fd08bb5ea89c2efd216cd5628aeb4f88155b58cd9ecae8278e397b0a8de7"
  }
 }

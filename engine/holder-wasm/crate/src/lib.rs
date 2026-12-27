@@ -789,6 +789,12 @@ impl Engine {
                 self.tip = self.tip.max(height.saturating_sub(1));
                 Ok(json!({"startHeight":height,"rctOutputs":rct}))
             }
+            // Coins at private receive addresses in a block read before the engine looked for them (native.rs, `backfill`).
+            "nativeBackfill" => {
+                let txs: Vec<native::HostTx> = q["txs"].as_array().context("txs")?.iter().map(|t| Ok((txt(t, "txid")?.to_string(), txt(t, "hex")?.to_string(), t["prunableHash"].as_str().map(String::from)))).collect::<Result<_>>()?;
+                let at = |k: &'static str| q[k].as_u64().context(k);
+                self.native.as_mut().context("No native wallet")?.backfill(at("height")? as usize, at("rctBefore")?, at("asOf")? as usize, txt(q, "block")?, &txs)
+            }
             "nativeAddress" => {
                 let kind = self.params()?.manifest.network.kind.clone();
                 Ok(json!({"network":kind,"nativeAddress":self.native.as_ref().context("No native wallet")?.address_for(&kind)}))

@@ -437,7 +437,7 @@ impl NativeWallet {
         };
         let mut ovk = Zeroizing::new([0u8; 32]);
         ovk.copy_from_slice(&keccak256([b"xmr20-market-ovk".as_slice(), &b.seed].concat()));
-        let signable = SignableTransaction::new(RctType::ClsagBulletproofPlus, ovk, inputs, payments, Change::new(self.pair.clone(), None), data, b.fee_rate).map_err(|e| anyhow::anyhow!("Construction failed: {e:?}"))?;
+        let signable = SignableTransaction::new(RctType::ClsagBulletproofPlus, ovk, inputs, payments, self.change_for(&b.mine[0]), data, b.fee_rate).map_err(|e| anyhow::anyhow!("Construction failed: {e:?}"))?;
         let fee = signable.necessary_fee();
         let ser = signable.serialize();
         let compressed_kis = kis.iter().map(compressed).collect::<Result<Vec<_>>>()?;
@@ -649,7 +649,8 @@ impl NativeWallet {
         }
         ensure!(seen, "Transaction does not spend the lot anchor");
         let found = match external {
-            None => self.scanner.scan_proposed(tx).map_err(|e| anyhow::anyhow!("Scan proposed: {e:?}"))?.ignore_additional_timelock(),
+            // The price is paid to the main address, as listed.
+            None => self.scanner.scan_proposed(tx).map_err(|e| anyhow::anyhow!("Scan proposed: {e:?}"))?.ignore_additional_timelock().into_iter().filter(|o| o.subaddress().is_none()).collect(),
             Some(payout) => {
                 let (address, scanner) = self.payout_view.as_mut().context("This listing pays another address and its view key is not set")?;
                 ensure!(address.as_str() == payout, "This listing pays an address whose view key is not set");
