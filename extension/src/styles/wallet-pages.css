@@ -72,3 +72,7 @@ button.set-row:focus-visible,a.set-row:focus-visible,summary.set-row:focus-visib
 .top,.bottom{border-color:#1f1f21}
 .wallet-page .subtle{color:var(--home-muted);font-size:12px}
 .rx-card .rx-wait{color:var(--home-muted)}
+/* The Monero balance screen while it syncs: a word, the percentage and the bar. */
+.sync-state{display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 0;font-size:14px;color:#a9a9ad}
+.sync-state[hidden]{display:none}
+.sync-state strong{font-size:22px;font-weight:650;color:#f5f5f6;font-variant-numeric:tabular-nums}

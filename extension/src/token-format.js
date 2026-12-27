@@ -73,7 +73,7 @@ export function bech32mEncode(hrp,data){const mod=b32polymod([...hrpExpand(hrp),
 // penumbra1… -> xmr20p1… for display; xmr20p1… -> penumbra1… for the engine (a mistyped xmr20p1… address is refused).
 export function shownPrivateAddress(address){const d=typeof address==='string'&&address.startsWith('penumbra1')?bech32mDecode(address):null;return d?.hrp==='penumbra'?bech32mEncode('xmr20p',d.data):address;}
 export function enginePrivateAddress(address){if(typeof address!=='string'||!address.startsWith('xmr20p1'))return address;const d=bech32mDecode(address);if(d?.hrp!=='xmr20p')throw Error('This private address is mistyped (its checksum does not match). Copy it again from the receiver.');return bech32mEncode('penumbra',d.data);}
-export function createPrivateFormat({endpoint=PRIVATE_FORMAT_ENDPOINT,node=PRIVATE_NODE,signSol=null,onActivity=()=>{},account,oneShot,workerClient,store,secret,show,on,run,toast,esc,amount,units,compactTokenBalance,importSol,render,same,$,close,tokenIcon=()=>null,usdOf=()=>null,solBalance=()=>null,splitXmr=null,newBridge=NEW_BRIDGE,readSolana=createAccountReader(),scanTurn=Promise.resolve(),$$=selector=>[...document.querySelectorAll(selector)]}){
+export function createPrivateFormat({endpoint=PRIVATE_FORMAT_ENDPOINT,node=PRIVATE_NODE,signSol=null,onActivity=()=>{},onScan=()=>{},account,oneShot,workerClient,store,secret,show,on,run,toast,esc,amount,units,compactTokenBalance,importSol,render,same,$,close,tokenIcon=()=>null,usdOf=()=>null,solBalance=()=>null,splitXmr=null,newBridge=NEW_BRIDGE,readSolana=createAccountReader(),scanTurn=Promise.resolve(),$$=selector=>[...document.querySelectorAll(selector)]}){
  // Every lookup goes through the host ($, $$). The website renders these screens inside a shadow root, where
  // document-wide lookups found nothing (its Open/Private switch, Copy and other screen buttons were never wired).
  const journal=createPrivateJournal({store});
@@ -90,6 +90,12 @@ export function createPrivateFormat({endpoint=PRIVATE_FORMAT_ENDPOINT,node=PRIVA
  const heldBefore=()=>Boolean(heldSeen?.[account()?.id]);
  const noteHeld=id=>{if(!id||!ready()||account()?.id!==id)return;const has=holdsTokens();if(heldSeen&&Boolean(heldSeen[id])===has)return;
   void Promise.resolve().then(()=>store.get(HELD_KEY)).then(v=>{const next=heldMap(v);if(Boolean(next[id])!==has){if(has)next[id]=1;else delete next[id];}heldSeen=next;return store.set(HELD_KEY,next);}).catch(()=>{});};
+ // The tokens as last shown for each account, from the encrypted journal: listed while a newly opened wallet still syncs.
+ let saved={id:null,rows:[]};const savedRows=()=>!ready()&&!error&&saved.id===account()?.id?saved.rows:[];
+ const shownRows=(list,total)=>list.map(r=>({mint:r.mint,symbol:r.symbol,name:r.name,total:total(r)})).filter(r=>r.mint&&atomic(r.total)>0n);
+ const validShown=v=>(Array.isArray(v)?v:[]).filter(r=>r&&typeof r.mint==='string'&&typeof r.symbol==='string'&&typeof r.name==='string'&&/^[1-9]\d{0,30}$/.test(r.total));
+ async function loadShown(id){try{const rows=validShown((await journal.read()).shown?.[id]);if(account()?.id===id){saved={id,rows};if(savedRows().length)render();}}catch{/* refresh() reports a journal that cannot be read */}}
+ async function saveShown(id,rows){if(!journal.unlocked)return;await journal.write(j=>{if(JSON.stringify(j.shown?.[id]??[])!==JSON.stringify(rows))(j.shown??={})[id]=rows;});if(account()?.id===id)saved={id,rows};}
  // Fast start: balances from the XMR20 indexers' ledger list, every record re-checked here, shown while this device
  // still reads its own coins and checks the list against the chain; sending waits until that finishes.
  let early=null;
@@ -126,7 +132,7 @@ export function createPrivateFormat({endpoint=PRIVATE_FORMAT_ENDPOINT,node=PRIVA
  const progressEl=()=>$('#progress');const setProgress=t=>{const el=progressEl();if(el)el.textContent=t;};
  // Scan progress for the syncing card (block heights from the holder worker's scan messages).
  let scanProg=null,scanFirst=0,scanLow=Infinity;const scanPct=()=>scanProg?Math.max(2,Math.min(100,Math.round((scanProg.height-scanProg.start)/Math.max(1,scanProg.target-scanProg.start)*100))):null;
- const trackScan=p=>{if(p?.phase!=='scan'||!Number.isFinite(p.height)||!Number.isFinite(p.target))return;scanLow=Math.min(scanLow,p.height);scanProg={start:Math.min(scanLow,Math.max(Number.isFinite(p.start)?p.start:scanLow,scanFirst)),height:p.height,target:p.target};const pct=scanPct();const bar=$('#pf-bar');if(bar)bar.style.width=pct+'%';const t=$('#pf-pct');if(t)t.textContent=' · '+pct+'%';};
+ const trackScan=p=>{if(p?.phase!=='scan'||!Number.isFinite(p.height)||!Number.isFinite(p.target))return;scanLow=Math.min(scanLow,p.height);scanProg={start:Math.min(scanLow,Math.max(Number.isFinite(p.start)?p.start:scanLow,scanFirst)),height:p.height,target:p.target};onScan();};
  let lastStatus='',operationStatus=false;const setStatus=t=>{statusLine=t;const row=$('#pf-status');if(row)row.textContent=t;const el=progressEl();if(el&&(operationStatus||el.textContent===''||el.textContent===lastStatus))el.textContent=t;lastStatus=t;};
  const testHook=point=>{const h=globalThis.__pfTest;if(h?.crashAfter===point){delete h.crashAfter;throw Error('TEST HOOK: simulated interruption after '+point+' (the popup stopped here; nothing else ran).');}};
  async function ensureWorker(a){
@@ -145,13 +151,15 @@ export function createPrivateFormat({endpoint=PRIVATE_FORMAT_ENDPOINT,node=PRIVA
  async function refresh(){const a=account();if(!a)return;if(!a.xmrSeed||!a.sol){error='This account needs both a Monero recovery phrase and a Solana key for the token test.';backend=holder=null;render();return;}
   if(loading){refreshQueued=true;return;}loading=true;error='';if(holderAccount!==a.id){holder=null;journalAcc=null;holderAccount=null;render();}
   // Render once the token wallet is open, so its addresses (receiveInfo) show before the first scan finishes.
-  try{const id=accountId();backend=await post('state',{id});const w=await ensureWorker(a);if(account()?.id!==a.id)return;render();
+  try{if(!journal.unlocked)await journal.unlock(secret());if(account()?.id!==a.id){if(!account())journal.lock();return;}
+   if(saved.id!==a.id)await loadShown(a.id);
+   const id=accountId();backend=await post('state',{id});const w=await ensureWorker(a);if(account()?.id!==a.id)return;render();
    if(!backend.registered&&!LAZY_REGISTER){await register(a,w.tokenAddress,w);backend=await post('state',{id});}
    if(backend.tokenAddress&&backend.tokenAddress!==w.tokenAddress)throw Error('The test backend knows this install under a different token address.');
-   if(!journal.unlocked)await journal.unlock(secret());
    const reserve=[...reservedNative(journal.account(await journal.read(),w.tokenAddress))];
    holder=await w.client.call('sync',{reserveKeyImages:reserve},600000,{idle:true});if(account()?.id!==a.id)return;
-   await reconcile(w,holder);journalAcc=journal.account(await journal.read(),w.tokenAddress);holderAccount=a.id;stale=null;early=null;lastGood={account:a.id,at:Date.now(),backend,holder,journalAcc};noteHeld(a.id);setStatus('');}
+   await reconcile(w,holder);journalAcc=journal.account(await journal.read(),w.tokenAddress);holderAccount=a.id;stale=null;early=null;lastGood={account:a.id,at:Date.now(),backend,holder,journalAcc};noteHeld(a.id);setStatus('');
+   const rows=shownRows(held(),totalOf);if(saved.id!==a.id||JSON.stringify(rows)!==JSON.stringify(saved.rows))void saveShown(a.id,rows).catch(()=>{});}
   catch(e){if(account()?.id===a.id){if(e.code==='bridge-unavailable'&&lastGood&&lastGood.account===a.id){backend=lastGood.backend;holder=lastGood.holder;journalAcc=lastGood.journalAcc;holderAccount=a.id;stale={at:lastGood.at,message:e.message};}else{error=e.message;holder=null;early=null;}}}
   finally{loading=false;if(account()?.id===a.id)render();if(refreshQueued){refreshQueued=false;void refresh();}}}
  // Journal reconciliation against the LOCAL replica (every record of every carrier): settled operations move to history;
@@ -258,6 +266,10 @@ export function createPrivateFormat({endpoint=PRIVATE_FORMAT_ENDPOINT,node=PRIVA
  const spendableOutputs=()=>{const n=native();return n?n.outputs.filter(o=>!o.spent&&!o.reserved&&n.tip>=o.unlockedAt).length:0;};
  // Coins held, counting ones still locked, so a fresh split is not offered again.
  const heldOutputs=()=>{const n=native();return n?n.outputs.filter(o=>!o.spent&&!o.reserved).length:0;};
+ // Why this account cannot pay the Monero network fee of an operation right now, and what to do about it.
+ const feeXmrMissing=need=>features().fund?'Mine test XMR to this account first.':heldOutputs()>=need?'Your XMR is still confirming. Try again in about 20 minutes.'
+  :!heldOutputs()?'This account has no XMR for the Monero network fee. Send it a little XMR (about 0.001), wait about 20 minutes, then try again.'
+  :`This needs ${need} separate XMR coins for its network fees and this account has ${heldOutputs()}. `+(splitOffered()?'Use Split on the Monero screen, then try again in about 20 minutes.':'Send it a little more XMR, then try again in about 20 minutes.');
  const splitOffered=()=>{const n=native();return Boolean(splitXmr)&&isRealChain()&&!!n&&heldOutputs()<2&&BigInt(n.unlocked||'0')+BigInt(n.locked||'0')>0n;};
  // What a private send still needs, each with its one-click fix.
  function privateNeedsHTML(r){if(!isRealChain())return '';const n=native(),items=[];
@@ -278,7 +290,7 @@ export function createPrivateFormat({endpoint=PRIVATE_FORMAT_ENDPOINT,node=PRIVA
  function rowsHTML(){if(!accountId())return '';
   if(error)return !heldBefore()?'':`<button class="asset pf-asset pf-asset-error home-row" id="pf-error-row">${coinHTML(placeholder())}<span class="asset-info"><strong>XMR20 tokens</strong><small>${error===RESTARTING?'On Monero · Bridge restarting':'On Monero · Unavailable right now'}</small></span><span class="asset-value"><span class="pf-retry">Retry</span><small title="${esc(error)}">${esc(error===RESTARTING?'Back within a minute':error.slice(0,60))}</small></span></button>`;
   const staleNote=stale&&ready()&&holdsTokens()?`<div class="empty" role="status" style="padding:6px 12px;font-size:11px;line-height:1.35;color:#c9a27e"><strong style="display:block;font-size:12px">Bridge restarting</strong>Balances as read at ${esc(new Date(stale.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}))}; they refresh when it is back, usually within a minute.</div>`:'';
-  let html='';held().forEach(r=>{const i=assets().indexOf(r),pend=pendingOf(r),total=totalOf(r),value=usdOf(r.mint,total);
+  let html=savedRows().map((r,i)=>`<button class="asset pf-asset home-row" id="asset-saved-${i}">${coinHTML(r)}<span class="asset-info"><strong>${esc(r.name)}</strong><small title="${esc(amount(r.total))} ${esc(r.symbol)}">${esc(compactTokenBalance(r.total))} ${esc(r.symbol)}</small></span><span class="asset-value"><span class="asset-usd">${esc(usdOf(r.mint,r.total)??'')}</span><small>Updating</small></span></button>`).join('');held().forEach(r=>{const i=assets().indexOf(r),pend=pendingOf(r),total=totalOf(r),value=usdOf(r.mint,total);
    const waiting=pend.length+incomingOf(r).length,state=waiting?waiting+' pending':atomic(shOf(r))>0n?compactTokenBalance(shOf(r))+' private':'';
    html+=`<button class="asset pf-asset home-row" id="asset-private-${i}">${coinHTML(r)}<span class="asset-info"><strong>${esc(r.name)}</strong><small title="${esc(amount(total))} ${esc(r.symbol)}">${esc(compactTokenBalance(total))} ${esc(r.symbol)}${label(r)==='On Monero'?'':' · '+esc(shortMint(r.mint))}</small></span><span class="asset-value"><span class="asset-usd">${esc(value??'')}</span>${state?`<small>${esc(state)}</small>`:''}</span></button>`;});
   if(ready())assets().forEach((r,i)=>(r.legacy??[]).filter(l=>!l.claimed).forEach((l,j)=>{html+=`<button class="asset legacy-asset" id="asset-legacy-${i}-${j}"><span class="coin"><span class="coin-fallback">L</span></span><span class="asset-info"><strong>Legacy ${esc(r.symbol)} (not migrated)</strong><small>Previously bridged tokens · migrate to the new open format</small></span><span class="asset-value"><span title="${esc(amount(l.amount))} ${esc(r.symbol)}">${esc(compactTokenBalance(l.amount))} ${esc(r.symbol)}</span><small>Legacy</small></span></button>`;}));
@@ -331,7 +343,19 @@ export function createPrivateFormat({endpoint=PRIVATE_FORMAT_ENDPOINT,node=PRIVA
   if(!r&&direction==='deposit'&&backend?.features?.anyToken&&info)r={symbol:info.symbol,ticker:info.symbol,name:info.name||info.symbol,mint,decimals:6,feeBps:null,solanaBalance:info.solanaBalance??null,payouts:[],legacy:[],provisional:true};
   if(!r)throw Error(`${info?.symbol||'This token'} cannot be bridged yet: the bridge update that carries every XMR20 token is not live.`);bridgeBack=back;bridgeForm(r,direction);}
  async function openSend(mint,back=null){if(!await waitReady())return;const r=assets().find(x=>x.mint===mint);if(!r)throw Error('No such token on Monero.');bridgeBack=back;sendForm(r);}
- function bind(){if($('#pf-error-row'))on('pf-error-row',()=>{error='';render();void refresh();});assets().forEach((r,i)=>{on('asset-private-'+i,()=>detail(r));(r.legacy??[]).filter(l=>!l.claimed).forEach((l,j)=>on(`asset-legacy-${i}-${j}`,()=>legacyDetail(r,l)));});}
+ // A token from the saved list opens once the scan has confirmed it.
+ async function openSaved(r){show(r.name,`${MARK}<p id="pf-wait" class="pf-hint" role="status"></p>`);const line=$('#pf-wait'),here=()=>line&&line===$('#pf-wait');
+  while(here()&&!(ready()&&current())){if(error){line.textContent='Monero tokens are unavailable right now: '+error;return;}const pct=scanPct();line.textContent=`Monero is syncing${pct==null?'':' · '+pct+'%'}. This opens when it finishes.`;await new Promise(done=>setTimeout(done,500));}
+  if(!here())return;const now=held().find(x=>x.mint===r.mint);if(now)detail(now);else line.textContent=`This account no longer holds ${r.symbol} on Monero.`;}
+ // One sync of another account of this wallet, for “Sync all wallets”: its scan progress is saved as when it is open, and its
+ // tokens are kept for the list. Nothing is sent and nothing is registered with the bridge.
+ async function syncOther(b,{onProgress=()=>{},stopped=()=>false}={}){if(!b?.xmrSeed||!b.xmr||!b.sol)return;if(!backend)throw Error('The bridge does not answer.');await scanTurn;if(stopped())return;
+  const client=workerClient('private-holder.worker.js',{onProgress:p=>{if(stopped())client.close();else if(p?.phase==='scan')onProgress(p);}});
+  try{await client.call('open',{seed:b.xmrSeed,owner:b.xmr,backend:endpoint,rpc:node||backend.rpcUrl,nativeStartHeight:Number(b.height)||0},240000,{idle:true});if(stopped())return;
+   const st=await client.call('sync',{reserveKeyImages:[]},600000,{idle:true});if(stopped())return;
+   await saveShown(b.id,shownRows(assets(),r=>(BigInt(st.public?.balances?.[r.asset]??0)+BigInt(st.shielded?.balances?.[r.asset]??0)).toString()));}
+  finally{client.close();}}
+ function bind(){savedRows().forEach((r,i)=>on('asset-saved-'+i,()=>void openSaved(r)));if($('#pf-error-row'))on('pf-error-row',()=>{error='';render();void refresh();});assets().forEach((r,i)=>{on('asset-private-'+i,()=>detail(r));(r.legacy??[]).filter(l=>!l.claimed).forEach((l,j)=>on(`asset-legacy-${i}-${j}`,()=>legacyDetail(r,l)));});}
  const testNote=()=>`<p class="subtle">${isMainnet()?'MAINNET BETA — REAL FUNDS. Experimental, not independently reviewed. ':isStagenet()?'STAGENET TEST WALLET — test funds only. ':'Synthetic test. '}Tokens are open: amounts and owner keys are visible on chain. Token keys are derived in this extension from the account’s recovery phrase (scheme ${SCHEME}); the chain is scanned locally. Carrier transactions are built, signed and paid by this wallet with ${isMainnet()?'real':isStagenet()?'worthless stagenet':'test'} XMR and sent to the node directly; there is no relay. Private proofs use Penumbra’s published circuits and keys; this is experimental research, not an audited product. Nothing here touches real funds.</p>`;
  const paramsNote=()=>{const p=current()?.parameters;if(!p)return '';return `<p class="subtle" id="pf-params">Proving parameters: ${esc(p.label)}. Every parameter file is authenticated against the manifest shipped in this build (sha256 ${esc(p.manifestSha256.slice(0,16))}…${p.pinnedInBuild?', pinned in the worker':''}) before it is used.</p>`;};
  const statusWord=p=>({selected:'selecting inputs (nothing sent, no fee)',quoted:'fees quoted, awaiting approval (nothing sent)',built:'proved · needs carrier(s) (approve the fee to publish)',signed:'carrier(s) signed · not yet broadcast',broadcasting:'sending to the node · outcome not yet known',uncertain:'broadcast outcome UNKNOWN · the node is asked again on refresh (nothing re-sent blindly)',published:'published · in the node’s pool, waiting for a block',partial:`partially published · ${(p.carriers||[]).filter(c=>c&&['published','mined'].includes(c.status)).length} of ${(p.carriers||[]).length} carriers on their way; the rest is re-sent on refresh`,mined:`mined · ${p.confirmations||0} of ${backend?.confirmations} confirmations`,missing:'carrier not seen on chain yet (checked against the node on refresh)',conflicted:'a carrier conflicted · needs a new carrier',refused:'node refused a carrier · needs a new carrier',rejected:'rejected (nothing sent, no fee)',confirmed:`confirmed (${backend?.confirmations} confirmations)`}[p.status]||p.status);
@@ -385,7 +409,7 @@ ${historyHTML(r)}
   const first=await journal.read();const acc0=journal.account(first,w.tokenAddress);const exclude=[...reservedTokens(acc0)];const excludeKi=[...reservedNative(acc0)];
   const sel=preselected?{notes:preselected}:await (inputKind==='public'?w.client.call('selectPublic',{asset,amount:raw,exclude},30000):w.client.call('select',{asset,amount:raw,exclude,max:kind==='unshield'?1:3},30000)).catch(err=>{throw selectError(err,symbol);});same(e);
   const plan=await w.client.call('plan',{kind,inputs:sel.notes.length,change:true},30000);
-  if(plan.transactions>spendableOutputs())throw Error(`This ${KIND_WORD[kind].toLowerCase()} needs ${plan.transactions} Monero transactions, each paid from a different spendable XMR output; this account has ${spendableOutputs()}. ${features().fund?'Mine test XMR to this account first.':splitOffered()?'Use Split on the Monero screen to make more coins, then try again in about 20 minutes.':heldOutputs()>=plan.transactions?'Your other XMR coins are still locked; try again when they unlock (about 20 minutes).':'Receive XMR in separate outputs first.'}`);
+  if(plan.transactions>spendableOutputs())throw Error(feeXmrMissing(plan.transactions));
   const opId=crypto.randomUUID();
   await journal.write(j=>{const acc=journal.account(j,w.tokenAddress);const taken=reservedTokens(acc);if(sel.notes.some(c=>taken.has(c)))throw Error('Those inputs were just reserved by another wallet window. Refresh and try again.');acc.pending[opId]={kind,inputKind,asset,symbol,amount:raw,to,binding,reserved:sel.notes,transactions:plan.transactions,plan,status:'selected',created:Date.now(),heartbeat:Date.now(),nativeInputs:[],carriers:[]};});
   const beat=setInterval(()=>{journal.write(j=>{const p=journal.account(j,w.tokenAddress).pending[opId];if(p&&['selected','quoted','built','signed'].includes(p.status))p.heartbeat=Date.now();}).catch(()=>{});},5000);
@@ -533,11 +557,11 @@ ${historyHTML(r)}
    await journal.write(j=>{journal.account(j,w.tokenAddress).claims[l.claim]={phase:'signed',symbol:r.symbol,asset:r.asset,body:prep.body,signature:sig.signature,created:Date.now()};});testHook('claim-signed');
    setProgress('Submitting the signed claim…');const c=await postR('claimSubmit',{id:accountId(),body:prep.body,legacySignature:sig.signature,symbol:r.symbol});same(e);await journal.write(j=>{journal.account(j,w.tokenAddress).claims[l.claim].phase='submitted';});
    setProgress(`Claim credited: ${c.txid.slice(0,16)}… for ${amount(c.amount)} ${r.symbol} as an OPEN note to your owner key. ${confirmLater()}`);await refresh();}));}
- function reset(){for(const w of workers.values())w.client.close();workers.clear();journal.lock();backend=holder=journalAcc=null;holderAccount=null;error='';statusLine='';}
+ function reset(){for(const w of workers.values())w.client.close();workers.clear();journal.lock();backend=holder=journalAcc=null;holderAccount=null;saved={id:null,rows:[]};error='';statusLine='';}
  globalThis.__pfDebug={state:async()=>({backend,holder,journal:journal.unlocked&&current()?journal.account(await journal.read(),current().tokenAddress):journalAcc,error,statusLine,parameters:current()?.parameters??null,nativeAddress:current()?.nativeAddress??null}),parameters:async()=>current()?current().client.call('parameters',{},30000):null};
  // This account's bridges as the bridge's ledger and this wallet's own records list them (bridge-activity.js); null until read.
  function bridgeHistory(){if(!backend||!current()||!backend.ownerKey||backend.tokenAddress!==current().tokenAddress)return null;
   const burns=[...(journalAcc?.history??[]),...Object.values(journalAcc?.pending??{})].filter(o=>o?.kind==='burn').flatMap(o=>(o.carriers??[]).filter(c=>c?.txid&&!['rejected','refused'].includes(o.status)).slice(0,1).map(c=>({txid:c.txid,asset:o.asset,symbol:o.symbol,amount:o.amount,created:o.created??null})));
   return {ownerKey:backend.ownerKey,tip:backend.tip,confirmations:backend.confirmations,credits:backend.pool?.credits,redemptions:backend.pool?.redemptions,assets:assets(),burns};}
- return {refresh,bridgeHistory,rowsHTML,bind,reset,portfolioRows,bridgeable,openBridge,openSend,syncStatus,receiveInfo,heldTokens,get state(){return {backend,holder,journal:journalAcc};}};
+ return {refresh,bridgeHistory,rowsHTML,bind,reset,portfolioRows,bridgeable,openBridge,openSend,syncStatus,syncOther,receiveInfo,heldTokens,get state(){return {backend,holder,journal:journalAcc};}};
 }
