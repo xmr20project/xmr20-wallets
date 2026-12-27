@@ -1,12 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "XMR20 Wallet — Bridge testing",
-  "version": "0.1.183",
+  "name": "Mordinals Wallet",
+  "version": "0.1.188",
   "minimum_chrome_version": "120",
   "description": "SOL, Monero and indexed XMR20 inscriptions. Local encrypted wallets and watch-only accounts.",
   "action": {
     "default_popup": "popup.html",
-    "default_title": "XMR20 Wallet"
+    "default_title": "Mordinals Wallet"
   },
   "permissions": [
     "storage",

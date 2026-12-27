@@ -1,4 +1,4 @@
-// SOL -> XMR and wXMR -> XMR for the XMR20 Wallet extension, loaded by app.js only when a swap needs it.
+// SOL -> XMR and wXMR -> XMR for the Mordinals Wallet extension, loaded by app.js only when a swap needs it.
 //   SOL -> XMR: Jupiter swaps SOL for wXMR (the extension's own quote/build/check code), then the wxmr.io bridge sends
 //   XMR for exactly the wXMR that swap produced to this wallet's Monero address (request_withdrawal, fee included).
 //   wXMR -> XMR: the bridge step alone. If the window closes between the two steps the wXMR stays at the Solana address

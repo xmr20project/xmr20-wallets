@@ -10,7 +10,7 @@ This repository holds every XMR20 wallet in one place, plus the engine they all 
 | Folder | What it is | Who it is for |
 |---|---|---|
 | [`engine/`](engine/) | **The shared engine.** XMR20 tokens on Monero (Open and Private balances), the private bridge to and from Solana, `xmr20p1…` private addresses, "Enable private transfers", and the Monero (XMR) wallet worker. | Developers. All three wallets below use it, so they behave the same. |
-| [`extension/`](extension/) | **XMR20 Wallet for Chrome** (also Brave and Edge). | Most people. It is the most complete wallet. |
+| [`extension/`](extension/) | **Mordinals Wallet for Chrome** (also Brave and Edge). | Most people. It is the most complete wallet. |
 | [`web-wallet/`](web-wallet/) | **The wallet on xmr20.org.** It connects to Phantom or Solflare. | People who don't want to install anything. Just open https://xmr20.org. |
 | [`cli/`](cli/) | **The terminal wallet.** You type commands like `xmr20 balance`. | People who like the command line, and scripts. |
 
@@ -65,6 +65,17 @@ background runner); the live page offers the site's own wallet.
   never count twice.
 
 The settlement is experimental and has not had an independent security review. Trade small amounts.
+
+## What's new in Chrome extension 0.1.188 (27 December 2026)
+
+- **New name and logo: Mordinals Wallet.** It is the same wallet as XMR20 Wallet: your wallets, addresses and recovery phrases stay as they are.
+- **A simpler Bridge screen**: From, To, the amount and how long it takes. The review shows one figure for all fees; "Fee details" has each one.
+- **Your last Monero balance and tokens show as soon as you unlock**, while the wallet checks for anything new. They are kept encrypted.
+- **The Monero sync always shows its percentage**, on the home page and on the Monero balance screen.
+- **Token and bridge fees are paid from your private receive addresses.** XMR sent there pays first, and the change goes back to the same address.
+- **The percentage moves from the first seconds** and keeps moving: it counts downloads as well as scanned blocks.
+- **Sync all wallets** in Settings: every Monero wallet once, when you tap it.
+- **A clear message** when an account has no XMR for the Monero network fee.
 
 ## What's new in Chrome extension 0.1.183 (27 December 2026)
 
@@ -193,7 +204,7 @@ Since 0.1.145:
 
 ## What's new in Chrome extension 0.1.145 (16 November 2026)
 
-- **Mordinals on xmr20.org with XMR20 Wallet.** Sign in on xmr20.org with XMR20 Wallet (top right), open the
+- **Mordinals on xmr20.org with Mordinals Wallet.** Sign in on xmr20.org with Mordinals Wallet (top right), open the
   **Monero Market → Mordinals / XMR721** tab and press **Connect wallet**: your Mordinals open in the wallet, where you
   find, claim, send, sell and buy them. Listing, stopping a sale, sending, burning or minting an XMR721 NFT from the
   website is approved in the wallet's own window with one press. The website only sees your public Monero address and,
@@ -313,7 +324,7 @@ Since 0.1.145:
 The [Releases page](https://github.com/xmr20project/xmr20-wallets/releases) has files you can use without building
 anything:
 
-- **`XMR20-Wallet-0.1.183.zip`**: the Chrome extension as released. Unzip it and load it in
+- **`XMR20-Wallet-0.1.188.zip`**: the Chrome extension as released. Unzip it and load it in
   `chrome://extensions` ([step-by-step guide](INSTALL.md)).
 - **`xmr20-cli-0.5.6.zip`**: the terminal wallet with its engine already built. You need Node.js 22, then
   `npm install`, `npm run setup` and `./xmr20` ([steps](cli/README.md#ready-made-download)).
@@ -361,7 +372,7 @@ This makes the folder `extension/dist`. Then:
 
 1. In Chrome, open `chrome://extensions` and switch on **Developer mode** (top right).
 2. Click **Load unpacked** and choose the `extension/dist` folder.
-3. Pin **XMR20 Wallet** from the puzzle-piece menu, open it, and create or import a wallet.
+3. Pin **Mordinals Wallet** from the puzzle-piece menu, open it, and create or import a wallet.
 
 Full steps, updating and the tester zip: [`extension/README.md`](extension/README.md).
 

@@ -32,10 +32,10 @@ test('actual extension refresh: the timer and focus refresh prices until a sync 
  const focusLine=source.split('\n').find(line=>line.startsWith('function wakeRefresh('));
  const button=source.match(/on\('refresh',\(\)=>\{.*?\}\);/)[0];
  // The home Refresh button runs a full sync (syncNow), which forces history.
- const sync=source.slice(source.indexOf('async function syncNow('),source.indexOf('\nasync function syncOtherAccounts('));
+ const sync=source.slice(source.indexOf('async function syncNow('),source.indexOf('\n// "Sync all wallets" in Settings'));
  const context=vm.createContext({account:()=>f.account,nativeTokenSends:false,epoch:1,vault:{},busy:false,screen:'home',document:{hidden:false},modal:{open:false},checkIdle:()=>false,cache:{displayScope:f.account.sol+':'+f.account.xmr,rows:[],indexComplete:{},jointPending:[]},jointHoldings:f.reader,replaceHoldingSource,
   refreshPrices:async()=>{},paintBalances:noop,balanceReads:{size:0,run:(_key,read)=>read(new AbortController().signal)},loadPending:async()=>({available:true,complete:true,rows:[]}),readSolBalance:async()=>'0',saveSolBalance:noop,loadSolanaHoldings:async()=>({complete:true,rows:[]}),loadWalletHoldings:async()=>({complete:true,rows:[]}),solanaDisplayRows:(_old,result)=>result.rows,cacheWalletHoldings:noop,
-  setInterval:(callback,ms)=>timers.push({callback,ms}),syncEpoch:-1,syncBusy:0,markSynced:noop,turnRefresh:noop,syncCollectiblesNow:async()=>{},autoCatchUp:async()=>{},syncOtherAccounts:async()=>{},syncDue:()=>due,on:(id,fn)=>handlers.set(id,fn),createBridgeUI:options=>({...options,refreshAssets:noop}),tokenImage:noop,same:noop,show:noop,run:noop,record:noop,persist:noop,oneShot:noop,esc:noop,render:noop});
+  setInterval:(callback,ms)=>timers.push({callback,ms}),syncEpoch:-1,syncBusy:0,markSynced:noop,turnRefresh:noop,syncCollectiblesNow:async()=>{},autoCatchUp:async()=>{},syncDue:()=>due,on:(id,fn)=>handlers.set(id,fn),createBridgeUI:options=>({...options,refreshAssets:noop}),tokenImage:noop,same:noop,show:noop,run:noop,record:noop,persist:noop,oneShot:noop,esc:noop,render:noop});
  vm.runInContext(bridgeLine+'\n'+source.slice(begin,end)+'\n'+sync+'\n'+timerLine+'\n'+focusLine+'\n'+button,context);
  await vm.runInContext('refresh()',context);assert.equal(f.snapshots,1);assert.equal(f.custodyReads,2);
  f.advance(15000);timers[0].callback();await flush();assert.equal(f.snapshots,1,'periodic price refresh must not force a history replay');assert.equal(f.custodyReads,2);

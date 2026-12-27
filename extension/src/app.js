@@ -66,6 +66,7 @@ import {createPriceClient,tokenUsd,tokenPortfolio,usd,currentQuote} from '../../
 import {normalizePreferences,idleExpired,AUTO_LOCK_OPTIONS,timeoutLabel} from '../../engine/shared/preferences.js';
 import {createWorkerClient} from '../../engine/token/worker-client.js';
 import {createNativeScanCache,nativeScanKey} from '../../engine/token/native-scan-cache.js';
+import {createGlide,reportOf} from './sync-glide.js';
 import {MONERO_NODES,preferredMoneroNode,moneroNodeLabel,moneroNodeHost,scanProgress,scanEtaLabel} from '../../engine/monero/monero-node.js';
 import {resolveWalletRestoreHeight,XMR20_MONERO_START} from './monero-birthday.js';
 import {restoreHeightForDate} from './restore-height.js';
@@ -81,12 +82,12 @@ import {createPrivateFormat} from './token-format.js';
 import {configureSolanaRpc,solanaSendEndpoint,solanaReadEndpoints,solanaRpcLabel,checkSolanaRpc} from '../../engine/shared/solana-rpc.js';
 import {readWxmrBalance,openWxmr,openSwap,confirmed} from './wxmr-screens.js';
 const privateFormatTest=typeof __XMR20_PRIVATE_FORMAT_TEST__!=='undefined'&&__XMR20_PRIVATE_FORMAT_TEST__;
-let privateFormat=null;const pf=()=>privateFormatTest?(privateFormat??=createPrivateFormat({account,oneShot,scanTurn:scanTurns.tokens,workerClient:createWorkerClient,store,secret:()=>password,show,on,run,toast,esc,amount,units,compactTokenBalance,importSol,same,$,render:()=>{if(vault&&(screen==='home'||screen==='activity'))render();},onActivity:saveBridge,close:()=>{modal.close();modal.innerHTML='';},tokenIcon:mint=>tokenImage(mint),solBalance:()=>(/^\d+$/.test(String(cache.sol??''))?cache.sol:null),usdOf:(mint,amountRaw)=>{const v=tokenUsd({mint,amountRaw},currentQuote(cache.prices,mint));return v===null?null:usd(v);},
+let privateFormat=null;const pf=()=>privateFormatTest?(privateFormat??=createPrivateFormat({account,oneShot,scanTurn:scanTurns.tokens,workerClient:createWorkerClient,store,secret:()=>password,show,on,run,toast,esc,amount,units,compactTokenBalance,importSol,same,$,walletXmr:()=>cache.xmr?.address===account()?.xmr?cache.xmr:null,render:()=>{if(vault&&(screen==='home'||screen==='activity'))render();},onActivity:saveBridge,onScan:()=>paintRowSync(),close:()=>{modal.close();modal.innerHTML='';},tokenIcon:mint=>tokenImage(mint),solBalance:()=>(/^\d+$/.test(String(cache.sol??''))?cache.sol:null),feeUsd:(piconero,lamports)=>{const x=nativeUsd(piconero,12,cache.nativePrices?.xmr),s=nativeUsd(lamports,9,cache.nativePrices?.sol);return x===null||s===null?null:usd(x+s);},usdOf:(mint,amountRaw)=>{const v=tokenUsd({mint,amountRaw},currentQuote(cache.prices,mint));return v===null?null:usd(v);},
  // The token screen's split uses this account's Monero wallet (native worker
  // prepareSplit: one transaction to itself leaving 3 coins, behind the XMR20 coin guard; relay sends only that review).
  splitXmr:{prepare:async()=>{const e=epoch;const client=await nativeOpen(e);await nativeSync(e,client);same(e);return client.call('prepareSplit',{node:nodeFor(),carrierLookup:'local'},150000);},
   checkCoins:async()=>{const e=epoch;const client=await nativeOpen(e);same(e);return client.call('checkCarriers',{node:nodeFor(),carrierLookup:'node'},150000);},
-  relay:async review=>{const a=account(),client=native;if(!client?.alive||nativeId!==a?.id)throw Error('The Monero wallet was closed before approval. Review again; nothing was sent.');const sent=await client.call('relay',{reviewId:review.id},180000);cache.xmr=null;delete sessionSnapshots[a.xmr];void autoCatchUp();return sent;}}})):null;
+  relay:async review=>{const a=account(),client=native;if(!client?.alive||nativeId!==a?.id)throw Error('The Monero wallet was closed before approval. Review again; nothing was sent.');const sent=await client.call('relay',{reviewId:review.id},180000);forgetXmr(a.xmr);void autoCatchUp();return sent;}}})):null;
 const tokenImages=createTokenImageClient();
 const nativeTokenSends=typeof __XMR20_NATIVE_MARKET__!=='undefined'&&__XMR20_NATIVE_MARKET__;
 const nativeSpendRecovery=typeof __XMR20_NATIVE_SPEND_PROTECTION__!=='undefined'&&__XMR20_NATIVE_SPEND_PROTECTION__;
@@ -100,7 +101,7 @@ let vault=null,password='',box=null,activeId='',screen='home',epoch=0,runSequenc
 const scanCache=createNativeScanCache(),scanTurns=xmr20ScanTurn();let scan={startedAt:0,start:null,node:''};
 const nativeOpenLane=createScanLane(),nativeSyncLane=createScanLane(),nativeProgressListeners=new Set();
 // A scan is bounded by inactivity, not total time: progress messages renew it.
-let refreshTurnAt=0;const SYNC_EVERY_MS=600000,LAST_SYNC_KEY='xmr20-last-sync';let lastSyncAt=0,syncWait=false,syncBusy=0,syncEpoch=-1,othersSyncing=false;
+let refreshTurnAt=0;const SYNC_EVERY_MS=600000,LAST_SYNC_KEY='xmr20-last-sync';let lastSyncAt=0,syncWait=false,syncBusy=0,syncEpoch=-1;
 let homeTab='tokens';
 const SYNC_IDLE_MS=3*60000;
 const nodeFor=()=>preferredMoneroNode(preferences);
@@ -111,6 +112,16 @@ configureSolanaRpc(()=>preferences.solanaRpc);
 async function session(action,data={}){if(!globalThis.chrome?.runtime?.id)return null;const response=await chrome.runtime.sendMessage({channel:'wallet-session',action,id:sessionId,...data});if(response?.error)throw Error(response.error);return response?.value??null;}
 async function establishSession(generation,signal=lastLockSignal){if(generation!==epoch)throw Error('Wallet locked.');const result=await session('open',{password,box,activeId,lockSignal:signal});if(generation!==epoch)throw Error('Wallet locked.');sessionId=result?.id||null;lastActive=result?.lastActive||Date.now();sessionSnapshots=result?.snapshots||{};}
 function rememberSession(){if(!sessionId)return;if(cache.xmr)sessionSnapshots[cache.xmr.address]=cache.xmr;void session('remember',{activeId,snapshot:cache.xmr}).catch(()=>{});}
+// The XMR balance of a wallet's last sync is kept encrypted (private-journal.js), so it shows at once at the next opening.
+// Until the wallet has synced again it is marked `saved`: it is shown with its time, and every send syncs first anyway.
+const keptXmrOf=x=>({address:x.address,balanceRaw:String(x.balanceRaw),unlockedRaw:String(x.unlockedRaw),otherRaw:String(x.otherRaw??'0'),updatedAt:new Date(x.updatedAt).getTime(),restoreHeight:vault?.accounts.find(a=>a.xmr===x.address)?.height??0});
+function keepXmr(x){if(x?.address&&/^\d+$/.test(String(x.balanceRaw))&&/^\d+$/.test(String(x.unlockedRaw)))void pf()?.keepXmr(x.address,keptXmrOf(x));}
+function forgetXmr(address){cache.xmr=null;delete sessionSnapshots[address];void pf()?.keepXmr(address,null);}
+async function showKeptXmr(){
+ const e=epoch,a=account();if(!a?.xmrSeed||cache.xmr||!pf())return;let kept;try{kept=await pf().keptXmr();}catch{return;}if(e!==epoch||!vault)return;
+ for(const b of vault.accounts){const x=kept[b.xmr];if(b.xmrSeed&&!sessionSnapshots[b.xmr]&&x?.address===b.xmr&&x.restoreHeight===b.height&&[x.balanceRaw,x.unlockedRaw,x.otherRaw].every(v=>/^\d{1,22}$/.test(v))&&Number.isSafeInteger(x.updatedAt))sessionSnapshots[b.xmr]={...x,saved:true};}
+ if(!cache.xmr&&account()?.id===a.id&&sessionSnapshots[a.xmr]){cache.xmr=sessionSnapshots[a.xmr];if(screen==='home')render();if($('#sync-state')&&!busy)nativePanel();}
+}
 async function resumeSession(){const generation=epoch,result=await session('resume');if(!result||!box)return;const unlocked=await decryptVault(box,result.password);if(generation!==epoch)return;sessionId=result.id;const still=await session('check');if(!still||generation!==epoch){sessionId=null;return;}vault=unlocked;password=result.password;activeId=result.activeId;lastActive=still.lastActive;sessionSnapshots=result.snapshots||{};cache.xmr=sessionSnapshots[account()?.xmr]||null;epoch++;applyDefaultRestoreHeights();}
 
 const activityChannel=new BroadcastChannel('xmr20-wallet-activity');let lastActivityBroadcast=0;
@@ -176,12 +187,12 @@ function receivingXmr(x=cache.xmr){
 // never while another task runs.
 async function autoCatchUp({force=false}={}){
  const a=account(),e=epoch;if(!a?.xmrSeed||busy||modal.open)return;
- if(!force&&cache.xmr?.address===a.xmr&&Number.isSafeInteger(cache.xmr.updatedAt)&&Date.now()-cache.xmr.updatedAt<SYNC_EVERY_MS)return;
+ if(!force&&!cache.xmr?.saved&&cache.xmr?.address===a.xmr&&Number.isSafeInteger(cache.xmr.updatedAt)&&Date.now()-cache.xmr.updatedAt<SYNC_EVERY_MS)return;
  const key=nativeScanKey(a),saved=key?await scanCache.load(key):null;
  if(!saved&&!(a.height>=XMR20_MONERO_START))return;
- xmrSyncing++;xmrRowNote(quietSync()?'Syncing':'Syncing…');
+ xmrSyncBegins();
  try{const result=await nativeSync(e,await nativeOpen(e));if(e===epoch&&account()?.id===a.id&&result&&screen==='home')render();}catch{/* the manual Sync button reports problems */}
- finally{xmrSyncing--;if(!xmrSyncing)xmrRowNote(xmrNote());}
+ finally{xmrSyncEnds();}
 }
 function applyDefaultRestoreHeights(){
  let changed=false;
@@ -207,8 +218,7 @@ function renderScanProgress(p){
  if(!Number.isSafeInteger(p.height)||!Number.isSafeInteger(p.target)){el.textContent='Scanning Monero'+(scan.node?' with '+moneroNodeLabel(scan.node):'')+'. Keep this window open.';return;}
  if(!scan.startedAt||scan.start!==p.start)scan={...scan,startedAt:Date.now(),start:p.start};
  const s=scanProgress({height:p.height,target:p.target,start:p.start,startedAt:scan.startedAt});if(!s)return;
- el.textContent=`Scanning Monero · ${s.percent}% · ${s.left.toLocaleString()} blocks left${s.eta!==null?' · '+scanEtaLabel(s.eta):''}${scan.node?' · '+moneroNodeLabel(scan.node):''}`;
- const bar=$('#sync-bar');if(bar){bar.style.width=s.percent+'%';bar.parentElement?.setAttribute('aria-valuenow',String(s.percent));}
+ el.textContent=`${$('#sync-state')?'':`Scanning Monero · ${s.percent}% · `}${s.left.toLocaleString()} blocks left${s.eta!==null?' · '+scanEtaLabel(s.eta):''}${scan.node?' · '+moneroNodeLabel(scan.node):''}`;
 }
 // Scan with the preferred node, failing over automatically. The result records
 // which node finished so review and relay stay on the same chain view.
@@ -217,22 +227,33 @@ function renderScanProgress(p){
 let sendPreparing=0;
 async function readyToSend(e){sendPreparing++;try{const client=await nativeOpen(e);if(client.syncedAt&&Date.now()-client.syncedAt<60000)await nativeSyncLane.run(client,async()=>{});else await nativeSync(e,client);return client;}finally{sendPreparing--;}}
 async function callSynced(e,client,method,params){try{return await client.call(method,params,120000);}catch(error){if(!/sync incomplete/i.test(error?.message||''))throw error;sendPreparing++;try{await nativeSync(e,client);}finally{sendPreparing--;}return client.call(method,params,120000);}}
-async function nativeSync(e,client=null){const c=client||await nativeOpen(e);return nativeSyncLane.run(c,async()=>{same(e);scan={startedAt:0,start:null,node:''};xmrSyncing++;xmrRowNote(quietSync()?'Syncing':'Syncing…');try{let result=await c.call('sync',{node:c.opened?.node||nodeFor(),failover:true},SYNC_IDLE_MS,{idle:true});if(c.checkpointSaved)await c.checkpointSaved;same(e);
+// The percentage starts with the opening of the wallet, not with the first block.
+function xmrSyncBegins(){if(!xmrSyncing++)xmrGlide.start();}
+function xmrSyncEnds(){if(--xmrSyncing)return;xmrGlide.stop();xmrRowNote(xmrNote());paintRowSync();}
+async function nativeSync(e,client=null){xmrSyncBegins();try{return await nativeSyncOnce(e,client);}finally{xmrSyncEnds();}}
+async function nativeSyncOnce(e,client){const c=client||await nativeOpen(e);return nativeSyncLane.run(c,async()=>{same(e);scan={startedAt:0,start:null,node:''};let result=await c.call('sync',{node:c.opened?.node||nodeFor(),failover:true},SYNC_IDLE_MS,{idle:true});if(c.checkpointSaved)await c.checkpointSaved;same(e);
  // Once per opened Monero wallet, the worker's local coin check (no transaction lookups at the node) releases XMR20
  // carrier change that the coin guard froze as unreadable (and keeps XN1 carriers frozen); the balance is then re-read.
  if(!c.carriersChecked){c.carriersChecked=true;try{await c.call('checkCarriers',{node:result.node||nodeFor(),carrierLookup:'local'},120000);same(e);result=await c.call('sync',{node:result.node||nodeFor(),failover:true},SYNC_IDLE_MS,{idle:true});if(c.checkpointSaved)await c.checkpointSaved;same(e);}catch(error){if(/^Wallet changed/.test(error?.message||''))throw error;}}
- c.opened={...c.opened,node:result.node,height:result.height};c.syncedAt=Date.now();cache.xmr=result;rememberSession();return result;}finally{xmrSyncing--;if(!xmrSyncing)xmrRowNote(xmrNote());}});}
+ c.opened={...c.opened,node:result.node,height:result.height};c.syncedAt=Date.now();cache.xmr=result;rememberSession();keepXmr(result);pf()?.xmrSynced?.();return result;});}
 // While XMR syncs, the home Monero row says so; the XMR20 token scan's own "Syncing · N%" on that row is left as it is.
 let xmrSyncing=0;
+// How far the running sync is; kept, so a redrawn row or a screen opened meanwhile shows it at once. It never goes back.
+const xmrGlide=createGlide(()=>{if(!xmrSyncing)return;xmrRowNote(syncingNote());paintRowSync();paintSyncPanel();});
+function syncingNote(){return quietSync()?'Syncing':xmrGlide.text?'Syncing · '+xmrGlide.text:'Connecting…';}
 // After the first sync since unlocking, a sync shows plain "Syncing" (no percentage or bar).
 let unlockedAt=0;
-function quietSync(){const x=cache.xmr;if(x==null)return false;if(!unlockedAt)return true;const t=new Date(x.updatedAt).getTime();return Number.isFinite(t)&&t>=unlockedAt;}
-function xmrNote(){const a=account();return cache.xmr==null?(a?.xmrSeed?(xmrSyncing?'Syncing…':'Tap to sync'):'Private balance'):xmrSyncing?(quietSync()?'Syncing':'Syncing…'):receivingXmr()?'Receiving '+receivingXmr().amount:'Last synced '+new Date(cache.xmr.updatedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});}
+function quietSync(){const x=cache.xmr;if(x==null||x.saved)return false;if(!unlockedAt)return true;const t=new Date(x.updatedAt).getTime();return Number.isFinite(t)&&t>=unlockedAt;}
+function xmrNote(){const a=account();return cache.xmr==null?(a?.xmrSeed?(xmrSyncing?syncingNote():'Tap to sync'):'Private balance'):xmrSyncing?syncingNote():receivingXmr()?'Receiving '+receivingXmr().amount:'Last synced '+syncedWhen(cache.xmr.updatedAt);}
+function syncedWhen(at,now=new Date()){const d=new Date(at);return d.toDateString()===now.toDateString()?d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString([],{month:'short',day:'numeric'});}
 function xmrRowNote(text){const note=app.querySelector('#asset-xmr .asset-value small:last-child');if(note&&!note.querySelector('.coin-syncing'))note.textContent=text;}
-function xmrRowProgress(p){if(!xmrSyncing||!p||!Number.isSafeInteger(p.height)||!Number.isSafeInteger(p.target))return;const s=scanProgress({height:p.height,target:p.target,start:p.start,startedAt:scan.startedAt||Date.now()});if(s)xmrRowNote(quietSync()?'Syncing':'Syncing · '+s.percent+'%');}
+function xmrRowProgress(p){const r=xmrSyncing?reportOf(p):null;if(r)xmrGlide.report(r.done,r.next,r.blocks);}
 function oneShot(file,action,args){const c=workerClient(file);return c.call(action,args).finally(()=>c.close());}
-function header(){const a=account();return `<header class="top"><div class="brand">xm</div><button class="account" id="accounts"><span class="eyebrow">XMR20 WALLET</span><strong>${esc(a?.name||'Your keys. Your wallet.')} <span>⌄</span></strong></button><button class="icon-btn" id="expand" aria-label="Open full wallet">${icon('expand')}</button>${vault?`<button class="icon-btn" id="lock" aria-label="Lock wallet">${icon('lock')}</button>`:''}</header>`;}
+function header(){const a=account();return `<header class="top"><img class="brand" src="icons/128.png" alt=""><button class="account" id="accounts"><span class="eyebrow">MORDINALS WALLET</span><strong>${esc(a?.name||'Your keys. Your wallet.')} <span>⌄</span></strong></button><button class="icon-btn" id="expand" aria-label="Open full wallet">${icon('expand')}</button>${vault?`<button class="icon-btn" id="lock" aria-label="Lock wallet">${icon('lock')}</button>`:''}</header>`;}
 function footer(){return `<nav class="bottom" aria-label="Main navigation">${[['home','home','Wallet'],['activity','clock','Activity'],['explore','search','Explore'],['settings','settings','Settings']].map(([id,i,label])=>`<button class="nav ${screen===id||id==='home'&&(screen==='collectible'||screen==='swap'||screen==='buy')?'active':''}" id="nav-${id}">${icon(i)}<span>${label}</span></button>`).join('')}</nav>`;}
+// The Monero row while the wallet's tokens are still being read: first the XMR scan, then the token scan.
+const rowSync=st=>xmrSyncing?{text:xmrGlide.text?'Syncing · '+xmrGlide.text:'Connecting…',pct:xmrGlide.value}:{text:st.pct==null?'Tokens…':'Tokens · '+st.pct+'%',pct:st.pct??0};
+function paintRowSync(){const text=$('#row-sync');if(!text)return;const now=rowSync(pf().syncStatus());text.textContent=now.text;const bar=$('#row-bar');if(bar)bar.style.width=Math.max(3,now.pct)+'%';}
 // XMR20 held on Monero (open and private) is a row in the Monero section of the token list, next to
 // the other Monero rows; with no Monero section yet one is created ahead of Solana (replacing the empty-list note).
 function placeMoneroTokens(){
@@ -243,8 +264,7 @@ function placeMoneroTokens(){
  // Owner, 28 Oct: while Monero is being scanned for tokens, the Monero row says so (not a separate token row).
  const st=pf().syncStatus(),xmr=app.querySelector('#asset-xmr');
  if(st.syncing){const empty=app.querySelector('#token-sections > .empty');if(empty)empty.innerHTML='<strong>Looking for your tokens…</strong>Monero is syncing. Your tokens appear here when it finishes.';}
- if(st.syncing&&xmr&&quietSync()){const note=xmr.querySelector('.asset-value small:last-child');if(note)note.textContent='Syncing';}
- else if(st.syncing&&xmr){const note=xmr.querySelector('.asset-value small:last-child');if(note)note.innerHTML=`<span class="coin-syncing"><span class="pf-spin" aria-hidden="true"></span>Syncing<span id="pf-pct">${st.pct==null?'…':' · '+st.pct+'%'}</span></span>`;xmr.querySelector('.asset-info')?.insertAdjacentHTML('beforeend',`<span class="pf-bar coin-sync" role="progressbar" aria-label="Monero sync"><i id="pf-bar" style="width:${st.pct??3}%"></i></span>`);}
+ if(st.syncing&&xmr){const note=xmr.querySelector('.asset-value small:last-child');if(note)note.innerHTML=`<span class="coin-syncing"><span class="pf-spin" aria-hidden="true"></span><span id="row-sync">${rowSync(st).text}</span></span>`;xmr.querySelector('.asset-info')?.insertAdjacentHTML('beforeend',`<span class="pf-bar coin-sync" role="progressbar" aria-label="Monero sync"><i id="row-bar"></i></span>`);paintRowSync();}
  pf().bind();
 }
 // Send, Bridge and Receive list every asset by chain and open the right flow for it.
@@ -278,18 +298,18 @@ function render(){
  if(screen==='swap'&&(!vault||!account()?.sol))screen='home';
  if(screen==='buy'&&(!vault||!account()?.xmr))screen='home';
  if(screen==='collectible'&&!collectibleOk(mordHost()))screen='home';
- if(!vault){app.innerHTML=`<div class="shell">${header()}<section class="welcome"><div class="brand">xm</div><span class="eyebrow">MONERO · SOLANA · INSCRIPTIONS</span><h1>${box?'Welcome back.':'A home for your<br>inscriptions.'}</h1><p>${box?'Unlock your wallet to see your balances.<br>Your keys stay on this device.':'Your SOL, XMR and XMR20.<br>One simple wallet. Yours to control.'}</p>${box?'<label for="unlock-password">Wallet password</label><input id="unlock-password" type="password" autocomplete="current-password"><button class="primary wide" id="unlock">Unlock wallet</button><p id="unlock-error" class="error" role="alert"></p>':'<button class="primary wide" id="start-create">Create a wallet</button><button class="secondary wide" id="start-import">Import a wallet</button><button class="text-btn" id="start-watch">Watch a public address</button>'}<button class="text-btn" id="restore-backup">Restore encrypted backup</button><p class="subtle">Preview release · Mainnet<br>Local encryption. No account signup.</p></section></div>`;bindShell();on('start-create',()=>setup('create'));on('start-import',()=>setup('import'));on('start-watch',()=>setup('watch'));on('restore-backup',restoreBackup);on('unlock',async()=>{const button=$('#unlock');button.disabled=true;try{const pw=$('#unlock-password').value,unlockEpoch=epoch,signal=lastLockSignal;const unlocked=await decryptVault(box,pw);if(unlockEpoch!==epoch)return;vault=unlocked;password=pw;unlockedAt=Date.now();activeId=vault.accounts[0]?.id;await establishSession(unlockEpoch,signal);epoch++;applyDefaultRestoreHeights();render();void syncNow({all:true});payUnlocked();}catch(e){vault=null;password='';sessionId=null;if($('#unlock-error'))$('#unlock-error').textContent=e.message;button.disabled=false;}});$('#unlock-password')?.addEventListener('keydown',e=>{if(e.key==='Enter')$('#unlock').click();});return;}
+ if(!vault){app.innerHTML=`<div class="shell">${header()}<section class="welcome"><img class="brand" src="icons/128.png" alt=""><span class="eyebrow">MONERO · SOLANA · INSCRIPTIONS</span><h1>${box?'Welcome back.':'A home for your<br>inscriptions.'}</h1><p>${box?'Unlock your wallet to see your balances.<br>Your keys stay on this device.':'Your SOL, XMR and XMR20.<br>One simple wallet. Yours to control.'}</p>${box?'<label for="unlock-password">Wallet password</label><input id="unlock-password" type="password" autocomplete="current-password"><button class="primary wide" id="unlock">Unlock wallet</button><p id="unlock-error" class="error" role="alert"></p>':'<button class="primary wide" id="start-create">Create a wallet</button><button class="secondary wide" id="start-import">Import a wallet</button><button class="text-btn" id="start-watch">Watch a public address</button>'}<button class="text-btn" id="restore-backup">Restore encrypted backup</button><p class="subtle">Preview release · Mainnet<br>Local encryption. No account signup.</p></section></div>`;bindShell();on('start-create',()=>setup('create'));on('start-import',()=>setup('import'));on('start-watch',()=>setup('watch'));on('restore-backup',restoreBackup);on('unlock',async()=>{const button=$('#unlock');button.disabled=true;try{const pw=$('#unlock-password').value,unlockEpoch=epoch,signal=lastLockSignal;const unlocked=await decryptVault(box,pw);if(unlockEpoch!==epoch)return;vault=unlocked;password=pw;unlockedAt=Date.now();activeId=vault.accounts[0]?.id;await establishSession(unlockEpoch,signal);epoch++;applyDefaultRestoreHeights();render();void syncNow({all:true});payUnlocked();}catch(e){vault=null;password='';sessionId=null;if($('#unlock-error'))$('#unlock-error').textContent=e.message;button.disabled=false;}});$('#unlock-password')?.addEventListener('keydown',e=>{if(e.key==='Enter')$('#unlock').click();});return;}
  const a=account(),displayRows=[...cache.rows,...(cache.nativeRow?[cache.nativeRow]:[]),...(pf()?.portfolioRows()||[])],currentPortfolio=wxTotal(walletPortfolioEstimate({...cache,rows:displayRows},a),a),coverage=currentPortfolio.coverage,portfolio=portfolioDisplay(currentPortfolio,cache.portfolioDisplay,coverage,cache.complete&&!cache.nativeRow);let body='';
  if(a&&currentPortfolio.value!==null&&(cache.complete||!cache.portfolioDisplay||coverage>=cache.portfolioDisplay.coverage)){savePortfolio(a,currentPortfolio,coverage,cache.sol);cache.portfolioDisplay=cachedPortfolio(a);}
  if(screen==='home'){
  body=`<section class="hero"><div class="network"><span class="dot"></span><span>MAINNET</span></div><span class="portfolio-label">Total balance</span><h1 class="portfolio-total">${usd(portfolio.value)}</h1></section><section class="actions four"><button class="action" id="send">${icon('send')}Send</button><button class="action" id="swap-wxmr">${icon('repeat')}Swap</button><button class="action" id="receive">${icon('receive')}Receive</button><button class="action" id="buy-xmr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zm3.2-13.6c-.6-.9-1.7-1.4-3.2-1.4-1.9 0-3.1.9-3.1 2.2 0 3 6.6 1.6 6.6 4.5 0 1.4-1.3 2.4-3.5 2.4-1.7 0-2.9-.6-3.5-1.7M12 5.5v13"/></svg>Buy</button></section><section class="content" data-tab="${homeTab}"><div class="tabs"><button class="tab${homeTab==='tokens'?' active':''}" id="tokens">Tokens</button><button class="tab${homeTab==='collectibles'?' active':''}" id="collectibles">Collectibles</button><button class="icon-btn" id="refresh" aria-label="Refresh balances">${icon('refresh')}</button></div>${homeTab==='collectibles'?collectiblesPage(mordHost()):''}${asset('xmr','Monero',a?.xmr?'':'Add a Monero account',cache.xmr==null?'— XMR':compactTokenBalance(cache.xmr.balanceRaw,12)+' XMR',xmrNote(),null,null,null,nativeUsd(cache.xmr?.balanceRaw,12,cache.nativePrices?.xmr))}${legacyRecoveryHTML(vault.receipts,a,{esc,amount})}<div id="token-sections">${cache.jointLoading?'<p class="subtle joint-busy" data-loading="true" role="status">Checking new bridge balance…</p>':''}${tokenSections()}</div>${pendingHTML()}<div class="status">${icon('info')}<span>${esc(cache.loading?'Refreshing balances…':cache.note||'Balances are read from the XMR20 index and network nodes.')}</span></div></section>`;
  }else if(screen==='collectible'){body=collectibleView(mordHost());}else if(screen==='swap'){body=swapView();}else if(screen==='buy'){body=buyView();}else if(screen==='activity')body=activityView(a);
  else if(screen==='explore')body=explorePage();
- else body=settingsPage({esc,version:globalThis.chrome?.runtime?.getManifest?.()?.version?'Version '+chrome.runtime.getManifest().version:'Local preview',canLink:canLinkSolana(a),privateSol:Boolean(a?.sol&&a.solSecret&&pbState[a.sol]?.on),
+ else body=settingsPage({esc,syncAll:syncAllAccounts().length>1?syncAllText():'',version:globalThis.chrome?.runtime?.getManifest?.()?.version?'Version '+chrome.runtime.getManifest().version:'Local preview',canLink:canLinkSolana(a),privateSol:Boolean(a?.sol&&a.solSecret&&pbState[a.sol]?.on),
   lockOptions:AUTO_LOCK_OPTIONS.map(minutes=>`<option value="${minutes}" ${preferences.autoLockMinutes===minutes?'selected':''}>${timeoutLabel(minutes)}</option>`).join(''),
   nodeOptions:MONERO_NODES.map(n=>`<option value="${esc(n.url)}" ${preferences.moneroNode===n.url?'selected':''}>${esc(n.label)} · ${esc(moneroNodeHost(n.url))}</option>`).join(''),
   rpcLabel:preferences.solanaRpc?solanaRpcLabel(preferences.solanaRpc):''});
- app.innerHTML=`<div class="shell">${header()}${body}${footer()}</div>`;bindShell();if(screen==='home'&&pf())placeMoneroTokens();if(screen==='home')placeSolanaRows(a);legacyBridgeRecoveries(vault.receipts,a).forEach((receipt,index)=>on('resume-legacy-'+index,()=>void bridgeUI.open({legacyReceiptId:receipt.intent})));app.querySelectorAll('.token-image').forEach(img=>img.addEventListener('error',()=>img.remove(),{once:true}));on('bridge',()=>pf()?openBridgeHub():openBridgeMenu());on('swap-wxmr',openSwapPage);on('buy-xmr',openBuyPage);on('asset-wxmr',()=>openWxmr(wxHost()));on('tokens',()=>homeTabTo('tokens'));on('collectibles',()=>homeTabTo('collectibles'));if(homeTab==='collectibles')bindCollectibles(mordHost());if(screen==='collectible')bindCollectibleView(mordHost());if(screen==='swap')bindSwapView();if(screen==='buy')bindBuyView();on('refresh',()=>{turnRefresh();void syncNow();});keepTurn();on('send',()=>pf()?openSendHub():sendMenu());on('receive',receive);on('asset-sol',()=>sendAsset('sol'));on('asset-xmr',()=>nativePanel());cache.rows.forEach((r,i)=>on('asset-token-'+i,()=>detail(r)));on('check-receipts',()=>void checkReceipts());on('activity-bridges',()=>nativeTokenSends?void run(()=>openNativeTokens('convert',{savedOnly:true})):void bridgeUI.open());on('backup',()=>void run(backup));on('recovery',recovery);on('new-account',accounts);on('link-solana',()=>linkSolana());on('native-settings',nativePanel);on('private-sol-balance',homePrivateOpen);if(screen==='settings')homePrivateCheck(a);if($('#auto-lock'))$('#auto-lock').onchange=async event=>{const next=normalizePreferences({...preferences,autoLockMinutes:Number(event.target.value)});try{await store.set('xmr20-preferences',next);preferences=next;toast('Auto-lock set to '+timeoutLabel(next.autoLockMinutes));}catch{toast('Could not save timeout. Try again.');render();}};if($('#monero-node'))$('#monero-node').onchange=async event=>{const next=normalizePreferences({...preferences,moneroNode:event.target.value});try{await store.set('xmr20-preferences',next);preferences=next;native?.close();if(cache.xmr)cache.xmr={...cache.xmr,node:next.moneroNode};const scanKey=nativeScanKey(account()),savedScan=await scanCache.load(scanKey);if(savedScan)await scanCache.save(scanKey,savedScan.cache,{...savedScan,node:next.moneroNode});toast('Monero node set to '+moneroNodeLabel(next.moneroNode));}catch{toast('Could not save node choice. Try again.');render();}};on('solana-rpc-save',()=>void run(async()=>{const url=await checkSolanaRpc($('#solana-rpc')?.value);const next=normalizePreferences({...preferences,solanaRpc:url});await store.set('xmr20-preferences',next);preferences=next;toast('Solana node set to '+solanaRpcLabel(url));render();void refresh({forceHoldings:true});}));on('solana-rpc-default',()=>void run(async()=>{const next=normalizePreferences({...preferences,solanaRpc:null});await store.set('xmr20-preferences',next);preferences=next;toast('Using free public Solana nodes');render();void refresh({forceHoldings:true});}));on('clear-scan-cache',()=>void run(async()=>{native?.close();await scanCache.clear();toast('Saved Monero scan progress cleared. The next sync starts from the restore height.');}));if(screen==='explore'){const search=()=>{const query=$('#search').value.toLowerCase(),matches=[...cache.rows,...(pf()?.portfolioRows()||[])].filter(r=>(r.name+' '+r.ticker+' '+r.mint).toLowerCase().includes(query));$('#search-results').innerHTML=matches.map(inscriptionCard).join('')+pendingHTML(query)||'<div class="empty">No matching holdings.</div>';};$('#search').oninput=search;search();}
+ app.innerHTML=`<div class="shell">${header()}${body}${footer()}</div>`;bindShell();if(screen==='home'&&pf())placeMoneroTokens();if(screen==='home')placeSolanaRows(a);legacyBridgeRecoveries(vault.receipts,a).forEach((receipt,index)=>on('resume-legacy-'+index,()=>void bridgeUI.open({legacyReceiptId:receipt.intent})));app.querySelectorAll('.token-image').forEach(img=>img.addEventListener('error',()=>img.remove(),{once:true}));on('bridge',()=>pf()?openBridgeHub():openBridgeMenu());on('swap-wxmr',openSwapPage);on('buy-xmr',openBuyPage);on('asset-wxmr',()=>openWxmr(wxHost()));on('tokens',()=>homeTabTo('tokens'));on('collectibles',()=>homeTabTo('collectibles'));if(homeTab==='collectibles')bindCollectibles(mordHost());if(screen==='collectible')bindCollectibleView(mordHost());on('sync-all',()=>void syncAllWallets());if(screen==='swap')bindSwapView();if(screen==='buy')bindBuyView();on('refresh',()=>{turnRefresh();void syncNow();});keepTurn();on('send',()=>pf()?openSendHub():sendMenu());on('receive',receive);on('asset-sol',()=>sendAsset('sol'));on('asset-xmr',()=>nativePanel());cache.rows.forEach((r,i)=>on('asset-token-'+i,()=>detail(r)));on('check-receipts',()=>void checkReceipts());on('activity-bridges',()=>nativeTokenSends?void run(()=>openNativeTokens('convert',{savedOnly:true})):void bridgeUI.open());on('backup',()=>void run(backup));on('recovery',recovery);on('new-account',accounts);on('link-solana',()=>linkSolana());on('native-settings',nativePanel);on('private-sol-balance',homePrivateOpen);if(screen==='settings')homePrivateCheck(a);if($('#auto-lock'))$('#auto-lock').onchange=async event=>{const next=normalizePreferences({...preferences,autoLockMinutes:Number(event.target.value)});try{await store.set('xmr20-preferences',next);preferences=next;toast('Auto-lock set to '+timeoutLabel(next.autoLockMinutes));}catch{toast('Could not save timeout. Try again.');render();}};if($('#monero-node'))$('#monero-node').onchange=async event=>{const next=normalizePreferences({...preferences,moneroNode:event.target.value});try{await store.set('xmr20-preferences',next);preferences=next;native?.close();if(cache.xmr)cache.xmr={...cache.xmr,node:next.moneroNode};const scanKey=nativeScanKey(account()),savedScan=await scanCache.load(scanKey);if(savedScan)await scanCache.save(scanKey,savedScan.cache,{...savedScan,node:next.moneroNode});toast('Monero node set to '+moneroNodeLabel(next.moneroNode));}catch{toast('Could not save node choice. Try again.');render();}};on('solana-rpc-save',()=>void run(async()=>{const url=await checkSolanaRpc($('#solana-rpc')?.value);const next=normalizePreferences({...preferences,solanaRpc:url});await store.set('xmr20-preferences',next);preferences=next;toast('Solana node set to '+solanaRpcLabel(url));render();void refresh({forceHoldings:true});}));on('solana-rpc-default',()=>void run(async()=>{const next=normalizePreferences({...preferences,solanaRpc:null});await store.set('xmr20-preferences',next);preferences=next;toast('Using free public Solana nodes');render();void refresh({forceHoldings:true});}));on('clear-scan-cache',()=>void run(async()=>{native?.close();await scanCache.clear();toast('Saved Monero scan progress cleared. The next sync starts from the restore height.');}));if(screen==='explore'){const search=()=>{const query=$('#search').value.toLowerCase(),matches=[...cache.rows,...(pf()?.portfolioRows()||[])].filter(r=>(r.name+' '+r.ticker+' '+r.mint).toLowerCase().includes(query));$('#search-results').innerHTML=matches.map(inscriptionCard).join('')+pendingHTML(query)||'<div class="empty">No matching holdings.</div>';};$('#search').oninput=search;search();}
  mountNativeRecovery();
 }
 function mountNativeRecovery(){
@@ -481,7 +501,7 @@ async function refreshPrices({force=false}={}){
  await priceTask;
  if(current()){cache.priceLoading=false;paintBalances();}
 }
-async function refresh({forcePrices=false,forceHoldings=false}={}){if(typeof pf==='function')void pf()?.refresh();
+async function refresh({forcePrices=false,forceHoldings=false}={}){if(typeof pf==='function'){void pf()?.refresh();void showKeptXmr();}
  if(!account())return;
  const a=account(),e=epoch,scope=a.sol+':'+a.xmr;
  const current=()=>e===epoch&&account()?.sol===a.sol&&account()?.xmr===a.xmr;
@@ -673,22 +693,25 @@ async function nativeOpen(e){
  }catch(err){client.close();throw err;}
  });
 }
-function nativePanel(){const a=account();const last=cache.xmr?.updatedAt?new Date(cache.xmr.updatedAt).toLocaleString([],{hour:'2-digit',minute:'2-digit',month:'short',day:'numeric'}):null;show('Monero balance',`${a.xmrSeed?`<div class="review-line"><span>Restore height</span><strong>${a.height.toLocaleString()} <button class="text-btn" id="restore-height">Change</button></strong></div>${a.height===XMR20_MONERO_START?'<p class="subtle">Starts at the XMR20 start, 28 September 2026. Use Change if this wallet received XMR before then.</p>':''}<div class="review-line"><span>Node</span><strong>${esc(moneroNodeLabel(preferences.moneroNode))} · automatic failover</strong></div>${cache.xmr?`<div class="review-line"><span>Last synced balance</span><strong>${esc(amount(cache.xmr.balanceRaw,12))} XMR</strong></div><div class="review-line"><span>Unlocked</span><strong>${esc(amount(cache.xmr.unlockedRaw,12))} XMR</strong></div>${/^[1-9][0-9]{0,21}$/.test(cache.xmr.otherRaw||'')?`<div class="review-line"><span>In other accounts</span><strong>${esc(amount(cache.xmr.otherRaw,12))} XMR</strong></div><p class="subtle">Not counted above. Move it to the main account in Feather or Cake.</p>`:''}${receivingXmr()?`<div class="review-line"><span>Receiving</span><strong>${esc(receivingXmr().amount)}</strong></div><p class="subtle">${esc(receivingXmr().status)}</p>`:''}${last?`<div class="review-line"><span>Last synced</span><strong>${esc(last)}</strong></div>`:''}`:'<p class="subtle">No synced balance yet in this session.</p>'}<div class="sync-track" role="progressbar" aria-label="Monero scan progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="sync-bar"></div></div><p id="progress" class="busy"></p><button class="primary wide" id="sync">Sync balance</button><button class="secondary wide" id="stop-sync" data-keep hidden>Pause scan</button><button class="secondary wide" id="send-native">Send XMR</button>`:'<div class="notice">A public Monero address shows XMR20 inscriptions only. Import the Monero recovery phrase to see native XMR and send.</div>'}`);
- on('sync',()=>run(async e=>{
-  const stop=$('#stop-sync');try{
-   void pf()?.refresh();const client=await nativeOpen(e);
-   if(stop){stop.hidden=false;stop.disabled=false;}
-   const result=await nativeSync(e,client);
-   if($('#sync-bar'))$('#sync-bar').style.width='100%';
-   cache.nativePrices=await nativePriceClient.load();same(e);
-   const incoming=receivingXmr(result);$('#progress').textContent=amount(result.balanceRaw,12)+' XMR · '+amount(result.unlockedRaw,12)+' XMR unlocked · synced to block '+result.height.toLocaleString()+(incoming?' · receiving '+incoming.amount+'. '+incoming.status:'');
-   render();
-  }finally{if(stop){stop.hidden=true;}}
- }));
+function nativePanel(){const a=account();const last=cache.xmr?.updatedAt?new Date(cache.xmr.updatedAt).toLocaleString([],{hour:'2-digit',minute:'2-digit',month:'short',day:'numeric'}):null;show('Monero balance',`${a.xmrSeed?`<div class="review-line"><span>Restore height</span><strong>${a.height.toLocaleString()} <button class="text-btn" id="restore-height">Change</button></strong></div>${a.height===XMR20_MONERO_START?'<p class="subtle">Starts at the XMR20 start, 28 September 2026. Use Change if this wallet received XMR before then.</p>':''}<div class="review-line"><span>Node</span><strong>${esc(moneroNodeLabel(preferences.moneroNode))} · automatic failover</strong></div>${cache.xmr?`<div class="review-line"><span>Last synced balance</span><strong>${esc(amount(cache.xmr.balanceRaw,12))} XMR</strong></div><div class="review-line"><span>Unlocked</span><strong>${esc(amount(cache.xmr.unlockedRaw,12))} XMR</strong></div>${/^[1-9][0-9]{0,21}$/.test(cache.xmr.otherRaw||'')?`<div class="review-line"><span>In other accounts</span><strong>${esc(amount(cache.xmr.otherRaw,12))} XMR</strong></div><p class="subtle">Not counted above. Move it to the main account in Feather or Cake.</p>`:''}${receivingXmr()?`<div class="review-line"><span>Receiving</span><strong>${esc(receivingXmr().amount)}</strong></div><p class="subtle">${esc(receivingXmr().status)}</p>`:''}${last?`<div class="review-line"><span>Last synced</span><strong>${esc(last)}</strong></div>`:''}`:''}<div class="sync-state" id="sync-state" hidden><span>Syncing</span><strong id="sync-pct">0%</strong></div><div class="sync-track" role="progressbar" aria-label="Monero scan progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="sync-bar"></div></div><p id="progress" class="busy"></p><button class="primary wide" id="sync" data-keep>Sync balance</button><button class="secondary wide" id="stop-sync" data-keep hidden>Pause scan</button><button class="secondary wide" id="send-native">Send XMR</button>`:'<div class="notice">A public Monero address shows XMR20 inscriptions only. Import the Monero recovery phrase to see native XMR and send.</div>'}`);
+ on('sync',()=>{void pf()?.refresh();void syncInPanel();});paintSyncPanel();void panelSyncs(a).then(yes=>{if(yes&&$('#sync'))void syncInPanel();});
  on('stop-sync',()=>{const stop=$('#stop-sync');if(stop)stop.disabled=true;if($('#progress'))$('#progress').textContent='Pausing after the current block batch… Progress is saved.';native?.notify('stop');});
  on('send-native',()=>sendAsset('xmr',null,{back:nativePanel}));
  const changeHeight=$('#restore-height');if(changeHeight){changeHeight.style.padding='0';changeHeight.style.marginLeft='10px';}
  on('restore-height',()=>{if(!busy)restoreHeightPanel();});}
+// The Monero balance screen joins a running sync, or starts one when there is no balance yet (not a long first scan).
+async function panelSyncs(a){if(!a?.xmrSeed||busy)return false;if(xmrSyncing)return true;if(cache.xmr&&!cache.xmr.saved)return false;const key=nativeScanKey(a);return a.height>=XMR20_MONERO_START||Boolean(key&&await scanCache.load(key));}
+function paintSyncPanel(){
+ const state=$('#sync-state');if(!state)return;const on=xmrSyncing>0||panelSyncing;
+ state.hidden=!on;$('#sync-pct').textContent=xmrGlide.text||'Connecting…';$('#sync').hidden=on;$('#stop-sync').hidden=!on;
+ const bar=$('#sync-bar');bar.parentElement.hidden=!on;bar.style.width=xmrGlide.value+'%';bar.parentElement.setAttribute('aria-valuenow',String(Math.floor(xmrGlide.value)));}
+let panelSyncing=false;
+async function syncInPanel(){
+ if(panelSyncing)return;const e=epoch;panelSyncing=true;if($('#error'))$('#error').textContent='';if($('#stop-sync'))$('#stop-sync').disabled=false;paintSyncPanel();let failed='';
+ try{await nativeSync(e);cache.nativePrices=await nativePriceClient.load();}catch(error){failed=error?.message||'Could not sync. Try again.';}
+ panelSyncing=false;if(e!==epoch||!vault)return;
+ if($('#sync-state')&&!busy){if(failed){paintSyncPanel();$('#progress').textContent='';$('#error').textContent=failed;}else nativePanel();}
+ if(!failed)render();}
 // An imported wallet scans from block 0 unless a height was typed at import, and a birthday is
 // never inferred. The user may choose a later block for an existing account here. Saved scan progress is keyed
 // by restore height, so a new height starts a fresh scan record and the old record is removed.
@@ -712,7 +735,7 @@ function restoreHeightPanel(){
   const previousChosen=a.heightChosen;a.height=height;a.heightChosen=true;
   try{await persist();}catch(error){a.height=previous;a.heightChosen=previousChosen;throw error;}
   same(e);if(oldKey)void scanCache.clear(oldKey);
-  cache.xmr=null;delete sessionSnapshots[a.xmr];void session('forget',{address:a.xmr});
+  forgetXmr(a.xmr);void session('forget',{address:a.xmr});
   toast('Restore height saved');nativePanel();
  }));
 }
@@ -754,7 +777,7 @@ function nativePaymentScreen(receipt,back=()=>void run(nativeRecoveryPanel)){
     const review=await client.call('prepareRecovery',{txid:receipt.hash,node:nodeFor()});current();
     if(review.hash!==receipt.hash||review.to!==receipt.to||review.amountRaw!==String(units(receipt.amount,12)))throw Error('Saved payment details changed. Nothing was submitted.');
     receipt.status='Submitting · check receipt';await persist();current();
-    try{await client.call('relay',{reviewId:review.id},120000);payProofResent(receipt.hash);current();receipt.status='Submitted · awaiting confirmation';await persist();cache.xmr=null;delete sessionSnapshots[a.xmr];await session('forget',{address:a.xmr});current();submitted=true;draw('The same saved payment was submitted. Check its confirmations before sending again.');}
+    try{await client.call('relay',{reviewId:review.id},120000);payProofResent(receipt.hash);current();receipt.status='Submitted · awaiting confirmation';await persist();forgetXmr(a.xmr);await session('forget',{address:a.xmr});current();submitted=true;draw('The same saved payment was submitted. Check its confirmations before sending again.');}
     catch(error){current();receipt.status='Submission uncertain · check receipt';await persist();draw('The submission response was not confirmed. Check this payment before retrying.');}
     return;
    }
@@ -762,7 +785,7 @@ function nativePaymentScreen(receipt,back=()=>void run(nativeRecoveryPanel)){
    const result=await client.call('checkPayment',{txid:receipt.hash,node:nodeFor()},120000);current();
    if(result.hash!==receipt.hash)throw Error('Payment status did not match this receipt.');
    if(result.state==='confirmed'||result.state==='pending'){
-    receipt.status=result.state==='confirmed'?'Confirmed · '+result.confirmations+' confirmations':'Submitted · awaiting confirmation';await persist();cache.xmr=null;delete sessionSnapshots[a.xmr];await session('forget',{address:a.xmr});current();submitted=true;
+    receipt.status=result.state==='confirmed'?'Confirmed · '+result.confirmations+' confirmations':'Submitted · awaiting confirmation';await persist();forgetXmr(a.xmr);await session('forget',{address:a.xmr});current();submitted=true;
     draw(result.state==='confirmed'?'Your payment is confirmed on Monero.':'Your payment is in the Monero transaction pool, awaiting confirmation. No second payment is needed.');return;
    }
    if(result.state!=='not-found')throw Error('Payment status is unavailable. Your saved payment is kept.');
@@ -869,7 +892,7 @@ function sendAsset(kind,row,draft={}){if(kind==='token'&&isJointHolding(row)){if
  if(kind==='xmr'&&BigInt(prepared.feeRaw)>100000000n)throw Error('The Monero fee exceeds 0.0001 XMR. Nothing was sent; try again later.');
  const e2=e;let receipt,authorizationStarted=false;$('#progress').textContent='Sending… Keep this wallet open.';
  try{if(chain==='solana'){const signed=signSolSend(prepared,a.solSecret);receipt=await record({chain,hash:signed.hash,to,amount:value,symbol,status:'Submitting · check receipt'});same(e2);await sendSolSigned(signed.bytes);receipt.status='Submitted · awaiting confirmation';}
- else if(kind==='xmr'){const client=native;if(!client?.alive||nativeId!==a.id)throw Error('The Monero wallet was closed before approval. Go back and review again; nothing was sent.');const payProof=await payProofSending(to,raw,prepared);same(e2);receipt=await record({chain,hash:prepared.hash,to,amount:value,symbol,status:'Submitting · check receipt',...(payProof?{txKey:payProof.txKey}:{})});same(e2);payProofRelaying(payProof);const relayedXmr=await client.call('relay',{reviewId:prepared.id},120000);receipt.status='Submitted · awaiting confirmation';await payProofSent(payProof,relayedXmr);cache.xmr=null;delete sessionSnapshots[a.xmr];await session('forget',{address:a.xmr});}
+ else if(kind==='xmr'){const client=native;if(!client?.alive||nativeId!==a.id)throw Error('The Monero wallet was closed before approval. Go back and review again; nothing was sent.');const payProof=await payProofSending(to,raw,prepared);same(e2);receipt=await record({chain,hash:prepared.hash,to,amount:value,symbol,status:'Submitting · check receipt',...(payProof?{txKey:payProof.txKey}:{})});same(e2);payProofRelaying(payProof);const relayedXmr=await client.call('relay',{reviewId:prepared.id},120000);receipt.status='Submitted · awaiting confirmation';await payProofSent(payProof,relayedXmr);forgetXmr(a.xmr);await session('forget',{address:a.xmr});}
  else{const id=crypto.randomUUID();receipt=await record({chain,intent:id,to,amount:value,symbol,status:'Preparing inscription'});const transfer=await walletRequest(token,'moneroTransferIntent',{id,launchId:row.id,from:a.xmr,to,amountRaw:raw});same(e2);$('#progress').textContent='Signing the inscription locally…';const review=validateTransfer(transfer,a,row,to,raw);const signed=await oneShot('transfer.worker.js','signTransfer',{seed:a.xmrSeed,review});same(e2);receipt.status='Submitting · check receipt';await persist();same(e2);$('#progress').textContent='Submitting inscription… This can take up to two minutes. Keep this wallet open.';authorizationStarted=true;const result=await walletRequest(token,'authorizeMoneroTransfer',{id,signature:signed.signature});receipt.hash=result.txid||null;receipt.status='Waiting for inscription';}
  same(e2);await persist();show('Transfer submitted',receiptHTML(receipt)+'<p class="subtle">Submission is not confirmation. Check the transaction receipt before sending again.</p>'+payProofNote());void refresh();
  }catch(error){payProofFailed(error);if(receipt&&e2===epoch){receipt.status=kind==='token'&&chain==='monero'&&!authorizationStarted?'Unsigned request · check pending sends':'Submission uncertain · check receipt';if(kind==='xmr')receipt.submitState=['xmr-not-submitted','xmr-recovery-required','xmr-submission-unknown'].includes(error.code)?error.code:'unknown';await persist();if(kind==='xmr'&&nativeSpendRecovery){nativePaymentScreen(receipt,()=>sendAsset(kind,row,{to,amount:value}));return;}}throw error;}
@@ -925,8 +948,8 @@ async function checkReceipts(){
 // request to one tab, one account and one unlocked session; the page gets back only that the screens opened, or the
 // record's code and state. Closing the window refuses.
 async function xmr721Request(v,request){
- if(account()?.id!==v.account.id){show('Mordinals',`<p class="notice">${esc(v.origin)} asked for ${esc(v.account.name)}. Select that account in XMR20 Wallet, then try again on the website.</p>`);await request('reject').catch(()=>{});return;}
- const host={show,on,run,same,toast,esc,account,$,workerClient,short,store,payXmr:{prepare:async destinations=>{const e=epoch;const client=await nativeOpen(e);await nativeSync(e,client);same(e);return client.call('preparePayments',{destinations,node:nodeFor(),carrierLookup:'local'},150000);},relay:async review=>{const a=account(),client=native;if(!client?.alive||nativeId!==a?.id)throw Error('The Monero wallet was closed before approval. Review again; nothing was sent.');const sent=await client.call('relay',{reviewId:review.id},180000);cache.xmr=null;delete sessionSnapshots[a.xmr];void autoCatchUp();return sent;}}};
+ if(account()?.id!==v.account.id){show('Mordinals',`<p class="notice">${esc(v.origin)} asked for ${esc(v.account.name)}. Select that account in Mordinals Wallet, then try again on the website.</p>`);await request('reject').catch(()=>{});return;}
+ const host={show,on,run,same,toast,esc,account,$,workerClient,short,store,payXmr:{prepare:async destinations=>{const e=epoch;const client=await nativeOpen(e);await nativeSync(e,client);same(e);return client.call('preparePayments',{destinations,node:nodeFor(),carrierLookup:'local'},150000);},relay:async review=>{const a=account(),client=native;if(!client?.alive||nativeId!==a?.id)throw Error('The Monero wallet was closed before approval. Review again; nothing was sent.');const sent=await client.call('relay',{reviewId:review.id},180000);forgetXmr(a.xmr);void autoCatchUp();return sent;}}};
  if(v.xmr721==='openMordinals'){await request('done',{accountId:v.account.id});openMordinals(host);return;}
  let out;
  try{out=await approveXmr721Record(host,v.record,{origin:v.origin});}catch{await request('reject').catch(()=>{});window.close();return;}
@@ -1113,50 +1136,58 @@ async function openSync(){
  lastSyncAt=Math.max(lastSyncAt,at);
  if(syncDue())void syncNow();else{void refresh();void autoCatchUp();}}
 // Not due: the balances as kept, a Monero catch-up only when its balance is missing or older than 10 minutes.
-// Everything of the account in use; with all, then the Monero balance of the wallet's other accounts.
-async function syncNow({all=false}={}){
+// Everything of the account in use.
+async function syncNow(){
  // One at a time; a sync of a wallet that was locked since does not hold back the next one.
  if(!vault||!account()||syncEpoch===epoch)return;
  markSynced();const e=syncEpoch=epoch;syncBusy++;paintBalances();
  try{await Promise.allSettled([refresh({forcePrices:true,forceHoldings:true}),syncCollectiblesNow(),autoCatchUp({force:true})]);}
- finally{syncBusy--;if(syncEpoch===e)syncEpoch=-1;paintBalances();}
- if(all&&e===epoch&&vault)await syncOtherAccounts(e);}
-// The other accounts' Monero, one at a time, each in its own worker that is closed when it is done. Their progress is
-// saved on this device as when they are open, and their balance is kept for this session: switching to one shows it.
-// Stops when the wallet locks or another account is chosen.
-async function syncOtherAccounts(e){
- if(othersSyncing)return;othersSyncing=true;
+ finally{syncBusy--;if(syncEpoch===e)syncEpoch=-1;paintBalances();}}
+// "Sync all wallets" in Settings: one sync of every account with Monero keys, started by hand and never by itself. One account
+// at a time, each in its own workers that are closed when it is done; progress is saved on this device as when it is open,
+// its balance is kept for this session and its tokens for the list. Another tap, locking or changing the account stops it.
+let allSync=null;
+const syncAllAccounts=()=>(vault?.accounts||[]).filter(b=>b?.xmrSeed&&b.xmr);
+function syncAllText(){const s=allSync;if(!s)return 'One time, one wallet after another';
+ if(s.running)return `${s.stop?'Stopping…':`Wallet ${s.index} of ${s.total} · ${s.glide?.text||'connecting…'} · tap to stop`}`;
+ return s.stop?`Stopped · ${s.done} of ${s.total} synced`:s.failed.length?`${s.done} of ${s.total} synced · not ${s.failed.join(', ')}`:`All ${s.total} wallets synced`;}
+function paintSyncAll(){const el=$('#sync-all small');if(el)el.textContent=syncAllText();}
+async function syncAllWallets(){
+ if(allSync?.running){allSync.stop=true;for(const c of allSync.workers)c.close();if(allSync.index===1)native?.notify('stop');paintSyncAll();return;}
+ const e=epoch,first=account(),list=syncAllAccounts().sort((x,y)=>(y.id===first?.id)-(x.id===first?.id));if(!list.length)return;
+ const s=allSync={running:true,stop:false,index:0,total:list.length,done:0,failed:[],workers:new Set()},ended=()=>s.stop||e!==epoch||!vault;
+ const glide=createGlide(paintSyncAll),at=(half,p)=>{const r=reportOf(p);if(r)glide.report(half*50+r.done/2,half*50+r.next/2,r.blocks);};s.glide=glide;
+ try{for(const b of list){
+  if(ended())break;s.index++;glide.start();
+  try{if(b.id===first?.id)await syncFirst(e,at,ended);else await syncOther(e,b,at,ended,s.workers);if(!ended())s.done++;}
+  catch(error){if(!ended())s.failed.push(b.name);}}}
+ finally{s.stop=s.stop||e!==epoch||!vault;s.running=false;glide.stop();s.workers.clear();if(!vault)allSync=null;paintSyncAll();}}
+// The account in use syncs in its open workers, as with the Sync button.
+async function syncFirst(e,at,ended){
+ const listen=p=>at(0,p);nativeProgressListeners.add(listen);void pf()?.refresh();
+ try{await nativeSync(e);}finally{nativeProgressListeners.delete(listen);}
+ while(!ended()&&pf()?.syncStatus().syncing)await new Promise(done=>setTimeout(done,500));
+ if(pf()?.syncStatus().error)throw Error('Its tokens could not be read.');paintBalances();}
+async function syncOther(e,b,at,ended,workers){
+ const key=nativeScanKey(b),saved=key?await scanCache.load(key):null;await scanTurns.xmr;if(ended())return;
+ const c=workerClient('native.worker.js',{onProgress:p=>at(0,p),onCheckpoint:cp=>{if(key&&cp?.address===b.xmr&&cp.cache instanceof Uint8Array)c.checkpointSaved=scanCache.save(key,cp.cache,{height:cp.height,address:cp.address,node:cp.node});}});workers.add(c);
  try{
-  for(const b of [...(vault?.accounts||[])]){
-   if(e!==epoch||!vault)return;
-   if(!b?.xmrSeed||!b.xmr||b.id===account()?.id)continue;
-   const was=sessionSnapshots[b.xmr];if(was&&Number.isSafeInteger(was.updatedAt)&&Date.now()-was.updatedAt<SYNC_EVERY_MS)continue;
-   const key=nativeScanKey(b),saved=key?await scanCache.load(key):null;
-   if(e!==epoch||!vault)return;
-   if(!saved&&!(b.height>=XMR20_MONERO_START))continue;
-   await scanTurns.xmr;if(e!==epoch||!vault)return;
-   const c=workerClient('native.worker.js',{onProgress:()=>{},onCheckpoint:cp=>{if(key&&cp?.address===b.xmr&&cp.cache instanceof Uint8Array)c.checkpointSaved=scanCache.save(key,cp.cache,{height:cp.height,address:cp.address,node:cp.node});}});
-   try{
-    const opened=await c.call('open',{seed:b.xmrSeed,address:b.xmr,restoreHeight:b.height,node:nodeFor(),cache:saved?.cache||null},120000,{transfer:saved?[saved.cache.buffer]:[]});
-    if(e!==epoch||!vault)return;
-    if(opened.cacheRejected&&key)void scanCache.clear(key);
-    let result=await c.call('sync',{node:opened.node||nodeFor(),failover:true},SYNC_IDLE_MS,{idle:true});
-    if(c.checkpointSaved)await c.checkpointSaved.catch(()=>{});
-    if(e!==epoch||!vault)return;
-    // As the first sync of an open wallet (nativeSync): its carriers are checked, then it syncs again.
-    try{await c.call('checkCarriers',{node:result.node||nodeFor(),carrierLookup:'local'},120000);if(e!==epoch||!vault)return;
-     result=await c.call('sync',{node:result.node||nodeFor(),failover:true},SYNC_IDLE_MS,{idle:true});if(c.checkpointSaved)await c.checkpointSaved.catch(()=>{});}catch{}
-    if(e!==epoch||!vault)return;
-    if(result?.address===b.xmr){sessionSnapshots[b.xmr]=result;if(sessionId)void session('remember',{activeId,snapshot:result}).catch(()=>{});}
-   }catch{}finally{c.close();}
-  }
- }finally{othersSyncing=false;}}
+  const opened=await c.call('open',{seed:b.xmrSeed,address:b.xmr,restoreHeight:b.height,node:nodeFor(),cache:saved?.cache||null},120000,{transfer:saved?[saved.cache.buffer]:[]});if(ended())return;
+  if(opened.cacheRejected&&key)void scanCache.clear(key);
+  const read=async node=>{const r=await c.call('sync',{node,failover:true},SYNC_IDLE_MS,{idle:true});if(c.checkpointSaved)await c.checkpointSaved.catch(()=>{});return r;};
+  let result=await read(opened.node||nodeFor());if(ended())return;
+  // As the first sync of an open wallet (nativeSync): its carriers are checked, then it syncs again.
+  try{await c.call('checkCarriers',{node:result.node||nodeFor(),carrierLookup:'local'},120000);result=await read(result.node||nodeFor());}catch{}
+  if(ended())return;
+  if(result?.address===b.xmr){sessionSnapshots[b.xmr]=result;keepXmr(result);if(sessionId)void session('remember',{activeId,snapshot:result}).catch(()=>{});}
+ }finally{workers.delete(c);c.close();}
+ await pf()?.syncOther(b,{onProgress:p=>at(1,p),stopped:ended});}
 
 // ---- The Collectibles page ----
 function homeTabTo(tab){if(homeTab===tab)return;homeTab=tab;render();}
 // The Mordinals helpers, with the page's own: the wallet's epoch, a redraw that waits for open pop-ups and typing, and
 // Back from a Mordinal's screen to the page (the pop-up is emptied, so no screen of it keeps checking in the background).
-function mordHost(){const h={show,on,run,same,toast,esc,account,$,workerClient,short,store,payXmr:{prepare:async destinations=>{const e=epoch;const client=await nativeOpen(e);await nativeSync(e,client);same(e);return client.call('preparePayments',{destinations,node:nodeFor(),carrierLookup:'local'},150000);},relay:async review=>{const a=account(),client=native;if(!client?.alive||nativeId!==a?.id)throw Error('The Monero wallet was closed before approval. Review again; nothing was sent.');const sent=await client.call('relay',{reviewId:review.id},180000);cache.xmr=null;delete sessionSnapshots[a.xmr];void autoCatchUp();return sent;}}};return Object.assign(h,{epoch:()=>epoch,busy:()=>busy,repaint:paintBalances,note:toast,toHome:collectiblesHome,page:collectibleScreen,approveNft:b=>approveXmr721Record(h,b)});}
+function mordHost(){const h={show,on,run,same,toast,esc,account,$,workerClient,short,store,payXmr:{prepare:async destinations=>{const e=epoch;const client=await nativeOpen(e);await nativeSync(e,client);same(e);return client.call('preparePayments',{destinations,node:nodeFor(),carrierLookup:'local'},150000);},relay:async review=>{const a=account(),client=native;if(!client?.alive||nativeId!==a?.id)throw Error('The Monero wallet was closed before approval. Review again; nothing was sent.');const sent=await client.call('relay',{reviewId:review.id},180000);forgetXmr(a.xmr);void autoCatchUp();return sent;}}};return Object.assign(h,{epoch:()=>epoch,busy:()=>busy,repaint:paintBalances,note:toast,toHome:collectiblesHome,page:collectibleScreen,approveNft:b=>approveXmr721Record(h,b)});}
 function collectiblesHome(message){if(modal.open)modal.close();modal.innerHTML='';screen='home';homeTab='collectibles';render();if(message)toast(message);}
 function syncCollectiblesNow(){return account()?.xmr?syncCollectibles(mordHost()).catch(()=>{}):Promise.resolve();}
 

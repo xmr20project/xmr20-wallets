@@ -15,16 +15,16 @@ export function attachMarketHostPorts({chrome,bind,uuid=()=>crypto.randomUUID()}
    if(ok!==true)throw Error('unbound');
    const entry={port,pending:new Map()};hosts.set(requestId,entry);
    port.onMessage.addListener(m=>{const p=typeof m?.id==='string'?entry.pending.get(m.id):null;if(!p)return;entry.pending.delete(m.id);clearTimeout(p.timer);p.resolve(m.reply&&typeof m.reply==='object'?m.reply:{error:'Malformed wallet reply.'});});
-   port.onDisconnect.addListener(()=>{if(hosts.get(requestId)===entry)hosts.delete(requestId);for(const p of entry.pending.values()){clearTimeout(p.timer);p.resolve({error:'The XMR20 Wallet market window closed.'});}entry.pending.clear();});
+   port.onDisconnect.addListener(()=>{if(hosts.get(requestId)===entry)hosts.delete(requestId);for(const p of entry.pending.values()){clearTimeout(p.timer);p.resolve({error:'The Mordinals Wallet market window closed.'});}entry.pending.clear();});
    try{port.postMessage({bound:true});}catch{}
   }).catch(()=>{try{port.disconnect();}catch{}});
  });
  return {
   has:id=>hosts.has(id),
   request(id,message,timeoutMs=30000){
-   const e=hosts.get(id);if(!e)return Promise.resolve({error:'Open the market in XMR20 Wallet first (the wallet window is not open).'});
-   return new Promise(resolve=>{const mid=uuid();const timer=setTimeout(()=>{e.pending.delete(mid);resolve({error:'The XMR20 Wallet market window did not answer.'});},timeoutMs);e.pending.set(mid,{resolve,timer});
-    try{e.port.postMessage({id:mid,message});}catch{clearTimeout(timer);e.pending.delete(mid);resolve({error:'The XMR20 Wallet market window closed.'});}});
+   const e=hosts.get(id);if(!e)return Promise.resolve({error:'Open the market in Mordinals Wallet first (the wallet window is not open).'});
+   return new Promise(resolve=>{const mid=uuid();const timer=setTimeout(()=>{e.pending.delete(mid);resolve({error:'The Mordinals Wallet market window did not answer.'});},timeoutMs);e.pending.set(mid,{resolve,timer});
+    try{e.port.postMessage({id:mid,message});}catch{clearTimeout(timer);e.pending.delete(mid);resolve({error:'The Mordinals Wallet market window closed.'});}});
   }
  };
 }

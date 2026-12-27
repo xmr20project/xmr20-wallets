@@ -34,7 +34,7 @@ use xmr20_unshielded_core::transport;
 use anyhow::{ensure, Context, Result};
 use curve25519_dalek::{constants::ED25519_BASEPOINT_POINT as G, scalar::Scalar as DS};
 use monero_wallet::{
-    address::{AddressType, MoneroAddress, Network},
+    address::{AddressType, MoneroAddress, Network, SubaddressIndex},
     block::Block,
     ed25519::{Point, Scalar},
     interface::{prelude::*, ProvidesUnvalidatedDecoys},
@@ -279,6 +279,9 @@ pub struct NativeWallet {
     rct_outputs: u64,
     outputs: BTreeMap<[u8; 32], Owned>,
     spent: BTreeMap<[u8; 32], (usize, [u8; 32])>,
+    // Every key image spent in blocks `recent_from`..=tip (at most RECENT_BLOCKS of them): what `backfill` checks its coins against.
+    recent: BTreeMap<[u8; 32], (usize, [u8; 32])>,
+    recent_from: usize,
     seen_keys: BTreeSet<[u8; 32]>,
     reserved: BTreeSet<[u8; 32]>,
     quotes: BTreeMap<String, PendingQuote>,
@@ -291,6 +294,19 @@ pub struct NativeWallet {
     // MONERO ACCOUNTS (30 Oct 2026): the account service's market wallet lists lots whose price is paid to the service's XMR
     // wallet. To check a buyer's payment to THAT address the seller scans with its view key (it can see, not spend).
     payout_view: Option<(String, Scanner)>,
+}
+// PRIVATE RECEIVE ADDRESSES (27 Dec 2026): the wallet's Receive screen gives payments a fresh subaddress of account 0, index 1
+// to 199. XMR there pays carrier fees like XMR at the main address, and is chosen first: the main address is the one that holds
+// Mordinals and XMR20. Change returns to the address the coin came from, so the two are never joined in one place.
+const PRIVATE_ADDRESSES: u32 = 199;
+// Blocks whose spends are remembered for `backfill`.
+const RECENT_BLOCKS: usize = 1_440;
+fn own_scanner(pair: &ViewPair) -> Scanner {
+    let mut s = Scanner::new(pair.clone());
+    for i in 1..=PRIVATE_ADDRESSES {
+        s.register_subaddress(SubaddressIndex::new(0, i).expect("not the main address"));
+    }
+    s
 }
 impl NativeWallet {
     // Standard Monero key schedule from the 32-byte private spend key: view = Hs(spend).
@@ -305,7 +321,7 @@ impl NativeWallet {
         let a_view = anchor_scalar(ANCHOR_VIEW_DOMAIN, &spend_pub);
         ensure!(a_spend != DS::ZERO && a_view != DS::ZERO, "Degenerate anchor key");
         let anchor_pair = ViewPair::new(Point::from(G * a_spend), Zeroizing::new(Scalar::from(a_view))).map_err(|e| anyhow::anyhow!("Anchor view pair: {e:?}"))?;
-        Ok(Self { spend: Zeroizing::new(spend), scanner: Scanner::new(pair.clone()), pair, anchor_spend: Zeroizing::new(Scalar::from(a_spend)), anchor_scanner: Scanner::new(anchor_pair.clone()), anchor_pair, rct_outputs: 0, outputs: BTreeMap::new(), spent: BTreeMap::new(), seen_keys: BTreeSet::new(), reserved: BTreeSet::new(), quotes: BTreeMap::new(), tip: 0, blocks: 0, builds: BTreeMap::new(), decoy_cap: None, payout_view: None })
+        Ok(Self { spend: Zeroizing::new(spend), scanner: own_scanner(&pair), recent: BTreeMap::new(), recent_from: 0, pair, anchor_spend: Zeroizing::new(Scalar::from(a_spend)), anchor_scanner: Scanner::new(anchor_pair.clone()), anchor_pair, rct_outputs: 0, outputs: BTreeMap::new(), spent: BTreeMap::new(), seen_keys: BTreeSet::new(), reserved: BTreeSet::new(), quotes: BTreeMap::new(), tip: 0, blocks: 0, builds: BTreeMap::new(), decoy_cap: None, payout_view: None })
     }
     /// MONERO ACCOUNTS: the view key of the standard address this wallet's listings may pay instead of its own.
     pub fn set_payout_view(&mut self, network: Network, address: &str, view: [u8; 32]) -> Result<()> {
@@ -322,6 +338,7 @@ impl NativeWallet {
     pub fn start_at(&mut self, height: usize, rct_outputs: u64) -> Result<()> {
         ensure!(self.blocks == 0 && self.outputs.is_empty(), "start_at is only valid on a fresh wallet");
         self.blocks = height;
+        self.recent_from = height;
         self.rct_outputs = rct_outputs;
         self.tip = height.saturating_sub(1);
         Ok(())
@@ -367,7 +384,9 @@ impl NativeWallet {
         Ok(format!("SigV2{}", monero_base58(&sig)))
     }
     pub fn reset(&mut self) {
-        self.scanner = Scanner::new(self.pair.clone());
+        self.scanner = own_scanner(&self.pair);
+        self.recent.clear();
+        self.recent_from = 0;
         self.anchor_scanner = Scanner::new(self.anchor_pair.clone());
         self.rct_outputs = 0;
         self.outputs.clear();
@@ -447,6 +466,8 @@ impl NativeWallet {
         self.seen_keys = seen_keys;
         self.tip = tip;
         self.blocks = blocks;
+        self.recent.clear();
+        self.recent_from = blocks;
         Ok(())
     }
     fn secret(&self, o: &WalletOutput, anchor_key: bool) -> Scalar {
@@ -474,6 +495,7 @@ impl NativeWallet {
             for i in &tx.prefix().inputs {
                 if let Input::ToKey { key_image, .. } = i {
                     let ki = key_image.to_bytes();
+                    self.recent.insert(ki, (height, *tx_hash));
                     if self.outputs.contains_key(&ki) && !self.spent.contains_key(&ki) {
                         self.spent.insert(ki, (height, *tx_hash));
                         spent_now += 1;
@@ -507,8 +529,45 @@ impl NativeWallet {
         }
         self.tip = height;
         self.blocks = height + 1;
+        if self.blocks > self.recent_from + RECENT_BLOCKS + 120 {
+            self.recent_from = self.blocks - RECENT_BLOCKS;
+            let from = self.recent_from;
+            self.recent.retain(|_, (h, _)| *h >= from);
+        }
         let extras = parsed.iter().map(|(tx, h)| (hex32(*h), tx.prefix().extra.clone(), key_images(tx))).collect();
         Ok((extras, json!({"received":received,"anchors":anchors,"spent":spent_now,"rctOutputs":self.rct_outputs})))
+    }
+    // Coins at private receive addresses in a block this wallet passed before it looked for them. `rct_before` = RingCT outputs
+    // below the block (from the daemon, as in `start_at`); `as_of` = the last block up to which the Monero wallet saw the coins
+    // unspent. Spends after it must all be in `recent`, else nothing is taken and the host asks again with newer coins.
+    pub fn backfill(&mut self, height: usize, rct_before: u64, as_of: usize, block_hex: &str, txs: &[HostTx]) -> Result<J> {
+        ensure!(height < self.blocks, "Block {height} is still ahead of this wallet");
+        if as_of + 1 < self.recent_from {
+            return Ok(json!({"received":0,"later":true}));
+        }
+        let (block, parsed) = parse_block(height, block_hex, txs)?;
+        let miner = block.miner_transaction();
+        let miner_hash = miner.hash();
+        let first_rct = if miner.version() == 2 { Some(rct_before) } else { None };
+        let carriers: BTreeSet<[u8; 32]> = parsed.iter().filter(|(tx, _)| carries_xmr20(tx)).map(|(_, h)| *h).collect();
+        let found = self.scanner.scan(ScannableBlock { block: block.clone(), transactions: parsed.into_iter().map(|(tx, _)| tx).collect(), output_index_for_first_ringct_output: first_rct }).map_err(|e| anyhow::anyhow!("Scan: {e:?}"))?.ignore_additional_timelock();
+        let mut received = 0;
+        for o in found {
+            if o.subaddress().is_none() || !self.seen_keys.insert(o.key().compress().to_bytes()) {
+                continue;
+            }
+            let ki = image(self.secret(&o, false));
+            if let Some(s) = self.recent.get(&ki) {
+                self.spent.insert(ki, *s);
+            }
+            self.outputs.insert(ki, Owned { txid: o.transaction(), coinbase: o.transaction() == miner_hash, carrier: Some(carriers.contains(&o.transaction())), output: o, height, anchor_key: false });
+            received += 1;
+        }
+        Ok(json!({"received":received,"later":false}))
+    }
+    // Change goes back to the address the paying coin came from.
+    pub(crate) fn change_for(&self, ki: &[u8; 32]) -> Change {
+        Change::new(self.pair.clone(), self.outputs.get(ki).and_then(|o| o.output.subaddress()))
     }
     // First chain tip at which the output may be spent, following monerod's rules:
     // an output in block h is spendable once the chain height (tip + 1) reaches
@@ -547,7 +606,7 @@ impl NativeWallet {
                     locked += u128::from(amount);
                 }
             }
-            list.push(json!({"keyImage":hex32(*ki),"amount":amount.to_string(),"height":o.height,"coinbase":o.coinbase,"unlockedAt":unlocked_at,"spent":spent.map(|(h,t)|json!({"height":h,"txid":hex32(*t)})),"reserved":is_reserved,"txid":hex32(o.txid),"anchorKey":o.anchor_key}));
+            list.push(json!({"keyImage":hex32(*ki),"amount":amount.to_string(),"height":o.height,"coinbase":o.coinbase,"unlockedAt":unlocked_at,"spent":spent.map(|(h,t)|json!({"height":h,"txid":hex32(*t)})),"reserved":is_reserved,"txid":hex32(o.txid),"anchorKey":o.anchor_key,"receiveIndex":o.output.subaddress().map(|s| s.address())}));
         }
         json!({"address":self.address(),"tip":self.tip,"unlocked":unlocked.to_string(),"locked":locked.to_string(),"reserved":reserved.to_string(),"outputs":list,"rctOutputs":self.rct_outputs})
     }
@@ -564,8 +623,12 @@ impl NativeWallet {
         ensure!(wire_len > 0 && wire_len <= transport::MAX_RECORD, "Record size out of range for one carrier");
         ensure!(distribution.len() == self.tip + 1, "Distribution must cover heights 0..={} (got {} entries)", self.tip, distribution.len());
         ensure!(distribution.last().copied().unwrap_or(0) == self.rct_outputs, "Daemon RingCT output count {} differs from the local count {}", distribution.last().copied().unwrap_or(0), self.rct_outputs);
-        // Largest spendable output. Report locked/reserved funds precisely when nothing qualifies.
-        let candidate = self.outputs.iter().filter(|(ki, o)| self.spendable(ki, o, exclude) && Self::can_pay(o, &fee_rate)).max_by_key(|(_, o)| o.output.commitment().amount).map(|(ki, o)| (*ki, o.output.clone()));
+        // The largest spendable output at a private receive address that surely covers this record, else the largest of all. Report locked/reserved funds precisely when nothing qualifies.
+        let sure = fee_rate.per_weight().saturating_mul(MIN_CARRIER_WEIGHT * 2 + 2 * wire_len as u64);
+        let candidate = self.outputs.iter().filter(|(ki, o)| self.spendable(ki, o, exclude) && Self::can_pay(o, &fee_rate)).max_by_key(|(_, o)| {
+            let amount = o.output.commitment().amount;
+            (o.output.subaddress().is_some() && amount >= sure, amount)
+        }).map(|(ki, o)| (*ki, o.output.clone()));
         let Some((ki, output)) = candidate else {
             let st = self.status(exclude);
             let too_small: u128 = self.outputs.iter().filter(|(k, o)| self.spendable(k, o, exclude) && !Self::can_pay(o, &fee_rate)).map(|(_, o)| u128::from(o.output.commitment().amount)).sum();
@@ -600,7 +663,7 @@ impl NativeWallet {
                 let mut placeholder = vec![0u8; q.wire_len];
                 placeholder[..4].copy_from_slice(xmr20_unshielded_core::public::MAGIC_TRANSFER);
                 let amount = owned.output.commitment().amount;
-                let signable = match SignableTransaction::new(RctType::ClsagBulletproofPlus, Zeroizing::new([1u8; 32]), vec![input.clone()], vec![(dummy_address(), DUMMY_AMOUNT)], Change::new(self.pair.clone(), None), transport::parts_open(&placeholder)?, q.fee_rate) {
+                let signable = match SignableTransaction::new(RctType::ClsagBulletproofPlus, Zeroizing::new([1u8; 32]), vec![input.clone()], vec![(dummy_address(), DUMMY_AMOUNT)], self.change_for(&q.key_image), transport::parts_open(&placeholder)?, q.fee_rate) {
                     Ok(s) => s,
                     Err(monero_wallet::send::SendError::NotEnoughFunds { necessary_fee: Some(fee), .. }) => {
                         self.quotes.remove(id);
@@ -646,7 +709,7 @@ impl NativeWallet {
         ensure!(!self.spent.contains_key(&q.key_image), "The quoted XMR input was spent meanwhile");
         let mut ovk = Zeroizing::new([0u8; 32]);
         OsRng.fill_bytes(&mut *ovk);
-        let signable = SignableTransaction::new(RctType::ClsagBulletproofPlus, ovk, vec![input], vec![(dummy_address(), DUMMY_AMOUNT)], Change::new(self.pair.clone(), None), transport::parts_open(wire)?, q.fee_rate).map_err(|e| anyhow::anyhow!("Carrier construction failed: {e:?}"))?;
+        let signable = SignableTransaction::new(RctType::ClsagBulletproofPlus, ovk, vec![input], vec![(dummy_address(), DUMMY_AMOUNT)], self.change_for(&q.key_image), transport::parts_open(wire)?, q.fee_rate).map_err(|e| anyhow::anyhow!("Carrier construction failed: {e:?}"))?;
         let fee = signable.necessary_fee();
         ensure!(fee == quoted_fee, "Carrier fee {fee} differs from the approved quote {quoted_fee}");
         let tx = signable.sign(&mut OsRng, &self.spend).map_err(|e| anyhow::anyhow!("Carrier signing failed: {e:?}"))?;

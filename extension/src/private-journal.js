@@ -3,7 +3,9 @@
 // What it holds (per token address): pending sends/redemptions with the note
 // commitments they reserve, the finished record (wire) once proved, the relay
 // txid once published, and in-flight legacy claims. It never holds keys, seeds
-// or decrypted notes; balances are not cached here (they come from local replay).
+// or decrypted notes. `shown` keeps, per account, the token names and totals last shown, so the wallet can list them
+// before the first scan of the next opening ends; nothing is ever spent or checked against them. `xmr` keeps, per Monero
+// address, the balance of the last sync in the same way.
 //
 // Storage: one AES-GCM box in chrome.storage.local (localStorage in tests). The
 // key is derived once per unlock from the wallet password (PBKDF2-SHA256,
@@ -49,7 +51,7 @@ export function createPrivateJournal({store,subtle=crypto.subtle,random=b=>crypt
  async function lease(){const me=b64(random(new Uint8Array(8)));for(let i=0;i<60;i++){const cur=await store.get(LOCK);if(!cur||cur.until<Date.now()){await store.set(LOCK,{owner:me,until:Date.now()+3000});const back=await store.get(LOCK);if(back?.owner===me)return me;}await new Promise(r=>setTimeout(r,50));}throw Error('Another wallet window is writing; try again.');}
  async function writeNow(mutate){if(!key)throw Error('Journal locked');const me=locks?null:await lease();try{
   for(let attempt=0;attempt<6;attempt++){const current=await read();const next=JSON.parse(JSON.stringify(current));const result=await mutate(next)??next;const token=b64(random(new Uint8Array(12)));const iv=random(new Uint8Array(12));
-   const body={version:1,accounts:next.accounts};const ciphertext=b64(await subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(AAD)},key,enc.encode(JSON.stringify(body))));
+   const body={version:1,accounts:next.accounts,...(next.shown?{shown:next.shown}:{}),...(next.xmr?{xmr:next.xmr}:{})};const ciphertext=b64(await subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(AAD)},key,enc.encode(JSON.stringify(body))));
    await store.set(JOURNAL_KEY,{version:1,token,iv:b64(iv),ciphertext,previous:current.token||''});
    const check=await store.get(JOURNAL_KEY);if(check?.token===token)return result;}
   throw Error('Another wallet window is writing; try again.');}finally{if(me){const cur=await store.get(LOCK);if(cur?.owner===me)await store.set(LOCK,null);}}}

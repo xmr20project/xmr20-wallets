@@ -5,12 +5,12 @@
 //   - the store name and description (STORE below);
 //   - no 127.0.0.1 or localhost entries (local development servers) in host_permissions, externally_connectable and the
 //     content security policy.
-// Writes <out>/XMR20-Wallet-<version>-chrome-web-store.zip and SHA256SUMS.txt (default out: extension/store/).
+// Writes <out>/Mordinals-Wallet-<version>-chrome-web-store.zip and SHA256SUMS.txt (default out: extension/store/).
 import {readFile,writeFile,readdir,mkdir} from 'node:fs/promises';import {deflateRawSync,crc32} from 'node:zlib';
 import {createHash} from 'node:crypto';import {join,resolve} from 'node:path';
 const here=import.meta.dirname,arg=n=>process.argv.includes(n)?resolve(process.argv[process.argv.indexOf(n)+1]):null;
 const dist=arg('--dist')||join(here,'../dist'),out=arg('--out')||join(here,'../store');
-export const STORE={name:'XMR20 Wallet',description:'Monero and Solana wallet for XMR20 tokens and Mordinals. Keys stay encrypted on this device.'};
+export const STORE={name:'Mordinals Wallet',description:'Monero and Solana wallet for Mordinals and XMR20 tokens. Keys stay encrypted on this device.'};
 const local=s=>/127\.0\.0\.1|localhost/.test(s);
 
 export function storeManifest(m){
@@ -45,7 +45,7 @@ function zip(entries){
 export async function storePackage({from=dist,to=out}={}){
  const manifest=storeManifest(JSON.parse(await readFile(join(from,'manifest.json'),'utf8')));
  const entries=[];for(const f of await list(from))entries.push([f,f==='manifest.json'?Buffer.from(JSON.stringify(manifest,null,2)+'\n'):await readFile(join(from,f))]);
- const file=`XMR20-Wallet-${manifest.version}-chrome-web-store.zip`,bytes=zip(entries),sha=createHash('sha256').update(bytes).digest('hex');
+ const file=`Mordinals-Wallet-${manifest.version}-chrome-web-store.zip`,bytes=zip(entries),sha=createHash('sha256').update(bytes).digest('hex');
  await mkdir(to,{recursive:true});await writeFile(join(to,file),bytes);await writeFile(join(to,'SHA256SUMS.txt'),`${sha}  ${file}\n`);
  return {zip:join(to,file),files:entries.length,bytes:bytes.length,sha256:sha};
 }

@@ -26,11 +26,11 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 //                             passes once a sync is under way, account-0 balances and a fresh receive subaddress.
 //   native-carrier-guard.js   the coin guard, which also reads XMR721 burn claims.
 export const INSTALLED={
- 'private-holder.worker.js':'2747ddae040d61afec414a8cb968bc42fe141b37c0c53f018075b7fa9280fd8d',
+ 'private-holder.worker.js':'b0192b1d573284490c629ef4cb0e118e0bdeb17358b904275e9053ed51d7e00f',
  'private-claim.worker.js':'f076c7f266dcf33233701381fa1eb9c07c41e20c9ea8981f7b524ed58241ff67',
- 'holder.wasm':'686ee7553e0006d4cf2dd36f454257202aae6ab5fb08fa0555c1d7f2c0b816d9',
+ 'holder.wasm':'5e4a293eddd4c9ee927ff88d987bb3eac6af8262404ec092ed8a740e9f71ad1d',
  'parameters-manifest.json':'1b1a27dcb1c4b3d93e4b38963c0b32595e44362a86296aa9445f468a51f1841b',
- 'native.worker.js':'86af0e2ecda2f005fe5f610bba081f7b9954cecfa64f5be571b6cd343d11ea6f',
+ 'native.worker.js':'32fd540225999d7c0911ad761fdd1c6394682f6d7d9ac7b38d458c6809cab19b',
  'native-carrier-guard.js':'230bb32be62d0447a2fbd851661399bdd89adaa01f6b068deab347802f40ddc9',
  'market-ordinary-guard.js':'64102da38aaf61f9b8a8a61490f79d4ef60d9e2f89ab70a1beb8df58013a033e',
  'native-carrier-transaction.js':'de9b9e92118d5abb66cc1d893364d3fcab4dbb9d7ab5220088cc100e6991d2b3',

@@ -133,7 +133,7 @@ export function createChainScanner(engine,{rpc,fetch:fetchOnce=globalThis.fetch,
   return {pool:snap?{tip:p,log:snap.log,payments:snap.payments||[],...(snap.rules?{rules:snap.rules}:{}),...(snap.cosigned?{cosigned:snap.cosigned}:{}),hashes:hashes(p)}:null,native:n>=nativeFirst&&known.has(n)?{from:nativeFirst,state:engine.call({op:'nativeSnapshot'}),hashes:hashes(n)}:null};
  }
  async function checkpoint(){const progress=progressNow();resumeFrom=progress;lastSave={at:Date.now(),height:Math.min(poolNext,nativeNext)-1};savedOnce=true;if(onCheckpoint)try{await onCheckpoint(progress);}catch{}}
- async function reset(){engine.call({op:'reset'});known.clear();poolNext=base;nativeNext=nativeFirst;ready=false;resumeFrom=null;applied=0;received=0;}
+ async function reset(){filled.clear();engine.call({op:'reset'});known.clear();poolNext=base;nativeNext=nativeFirst;ready=false;resumeFrom=null;applied=0;received=0;}
  async function sync(){
   const info=await json('get_info');if(network==='stagenet'){if(info.nettype!=='stagenet')throw Error('Stagenet daemon required by the manifest (daemon reports '+info.nettype+').');}else if(network==='mainnet'){if(info.nettype!=='mainnet'||info.mainnet!==true)throw Error('Mainnet daemon required by the manifest (daemon reports '+info.nettype+').');}else if(info.nettype!=='fakechain'||info.offline!==true)throw Error('Offline fakechain required for this test build.');
   const tip=info.height-1;
@@ -193,6 +193,23 @@ export function createChainScanner(engine,{rpc,fetch:fetchOnce=globalThis.fetch,
   if(moved&&(Date.now()-lastSave.at>=checkpointMs||moved>=100||!savedOnce))await checkpoint();
   return {tip,tipHash:known.get(tip)||null,applied,received,startHeight:base,nativeStartHeight:nativeFirst,ledger:{...ledgerState}};
  }
+ // Coins at the account's private receive addresses that the engine passed before it looked for them. The Monero wallet names
+ // their transactions ({asOf,list:[{txid,height}]}, unspent up to block asOf); only those blocks are read again. One that fails
+ // is tried again on the next sync and never fails this one.
+ const filled=new Set();
+ async function backfill(coins){
+  if(!ready||!Number.isSafeInteger(coins?.asOf)||!Array.isArray(coins.list))return 0;
+  const have=new Set(engine.call({op:'nativeStatus',exclude:[]}).outputs.map(o=>o.txid)),heights=new Map();
+  for(const c of coins.list)if(/^[0-9a-f]{64}$/.test(c?.txid)&&Number.isSafeInteger(c.height)&&c.height>0&&c.height<nativeNext&&!have.has(c.txid)&&!filled.has(c.txid))heights.set(c.height,[...(heights.get(c.height)||[]),c.txid]);
+  let got=0;
+  for(const [height,ids] of [...heights].sort((a,b)=>b[0]-a[0]).slice(0,40))try{
+   const b=await json('get_block',{height});if(known.has(height)&&known.get(height)!==b.block_header.hash)continue;
+   const all=b.tx_hashes||[],by=new Map((all.length?await getTxs(all):[]).map(t=>[t.tx_hash,t]));if(all.some(id=>!by.has(id)))continue;
+   const r=engine.call({op:'nativeBackfill',height,rctBefore:await rctThrough(height-1),asOf:coins.asOf,block:b.blob,txs:all.map(id=>({txid:id,...txInput(by.get(id))}))});
+   if(!r.later){ids.forEach(id=>filled.add(id));got+=r.received;}
+  }catch{}
+  if(got)await checkpoint();return got;
+ }
  // 29 Oct 2026 (owner: the receiving wallet "should say pending"): tokens on their way to this wallet. The node's waiting
  // transactions are listed by hash; each new one is downloaded once and kept while it waits. The engine tries them on a copy of
  // the token pool (peekPool, read-only) and reports the notes they would give this wallet, leaving out its own operations.
@@ -206,5 +223,5 @@ export function createChainScanner(engine,{rpc,fetch:fetchOnce=globalThis.fetch,
    for(const tx of t.txs||[])if(tx?.tx_hash&&tx.as_hex&&tx.in_pool!==false&&now.has(tx.tx_hash))waitingTx.set(tx.tx_hash,tx.as_hex);}
   return engine.call({op:'peekPool',txs:ids.filter(id=>waitingTx.has(id)).map(id=>({txid:id,hex:waitingTx.get(id)}))});
  }
- return {sync,reset,checkpoint,waiting,get height(){return Math.min(poolNext,nativeNext)-base;},get ledger(){return {...ledgerState};}};
+ return {sync,reset,checkpoint,waiting,backfill,get height(){return Math.min(poolNext,nativeNext)-base;},get ledger(){return {...ledgerState};}};
 }
