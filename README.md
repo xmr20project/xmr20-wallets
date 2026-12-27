@@ -68,8 +68,8 @@ The settlement is experimental and has not had an independent security review. T
 
 ## What's new in Chrome extension 0.1.184 (27 December 2026)
 
-- **A simpler Bridge screen**, in the style of Send: direction, amount, how long it takes. Fees are on the review before you approve.
-- **Monero tokens are listed as soon as you unlock**, marked "Updating" until the check is done. The list is kept encrypted.
+- **A simpler Bridge screen**: From, To, the amount and how long it takes. The review shows one figure for all fees; "Fee details" has each one.
+- **Your last Monero balance and tokens show as soon as you unlock**, while the wallet checks for anything new. They are kept encrypted.
 - **The Monero sync always shows its percentage**, on the home page and on the Monero balance screen.
 - **Sync all wallets** in Settings: every Monero wallet once, when you tap it.
 - **A clear message** when an account has no XMR for the Monero network fee.

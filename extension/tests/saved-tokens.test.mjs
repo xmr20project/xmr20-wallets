@@ -61,3 +61,9 @@ for(const [name,outputs,plan,want] of [['no XMR',[],1,/^This account has no XMR 
  test('a withdrawal that cannot pay its network fee says why: '+name,async()=>{const w=open(new Map(),{found:status('100000000',outputs),plan});globalThis.document={createElement:()=>({dataset:{},style:{}})};
   await w.pf.refresh();state.assets[0].solanaBalance='0';await w.pf.openBridge(MINT,'redeem');w.$('#pf-amount').value='100';globalThis.fetch=async url=>Response.json(String(url).endsWith('/state')?state:{...V.returned,fee:{lamports:'1200000',recipient:'AUScXqdxCsM2Z7bYzpyhFv4hkebi1RPTBZ4w5iYr7mPi',createsTokenAccount:false}});
   w.handlers['pf-bridge-go']();const e=await w.error();assert.match(String(e?.message),want);});
+test('the last XMR balance is kept encrypted, survives a token sync and goes when it is forgotten',async()=>{
+ const map=new Map(),w=open(map),x={address:'4abc',balanceRaw:'987654321000',unlockedRaw:'987654321000'};await w.pf.keepXmr('4abc',x);await w.pf.refresh();await settle();
+ assert.doesNotMatch(JSON.stringify([...map]),/987654321000|4abc/);const later=open(map);assert.deepEqual((await later.pf.keptXmr())['4abc'],x);
+ void later.pf.keepXmr('4abc',null);assert.equal((await later.pf.keptXmr())['4abc'],undefined,'a read waits for the removal');
+ assert.equal((await open(map).pf.keptXmr())['4abc'],undefined);
+});
