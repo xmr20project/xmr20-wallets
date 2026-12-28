@@ -66,6 +66,10 @@ background runner); the live page offers the site's own wallet.
 
 The settlement is experimental and has not had an independent security review. Trade small amounts.
 
+## What's new in Chrome extension 0.1.189 (28 December 2026)
+
+- **A bridge fix.** After opening another account during a sync, the wallet could say that this account has no Monero recovery phrase, and refuse to bridge. Each account now shows only its own messages.
+
 ## What's new in Chrome extension 0.1.188 (27 December 2026)
 
 - **New name and logo: Mordinals Wallet.** It is the same wallet as XMR20 Wallet: your wallets, addresses and recovery phrases stay as they are.
@@ -324,7 +328,7 @@ Since 0.1.145:
 The [Releases page](https://github.com/xmr20project/xmr20-wallets/releases) has files you can use without building
 anything:
 
-- **`XMR20-Wallet-0.1.188.zip`**: the Chrome extension as released. Unzip it and load it in
+- **`XMR20-Wallet-0.1.189.zip`**: the Chrome extension as released. Unzip it and load it in
   `chrome://extensions` ([step-by-step guide](INSTALL.md)).
 - **`xmr20-cli-0.5.6.zip`**: the terminal wallet with its engine already built. You need Node.js 22, then
   `npm install`, `npm run setup` and `./xmr20` ([steps](cli/README.md#ready-made-download)).
