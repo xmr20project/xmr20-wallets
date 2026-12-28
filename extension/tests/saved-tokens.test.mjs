@@ -67,3 +67,14 @@ test('the last XMR balance is kept encrypted, survives a token sync and goes whe
  void later.pf.keepXmr('4abc',null);assert.equal((await later.pf.keptXmr())['4abc'],undefined,'a read waits for the removal');
  assert.equal((await open(map).pf.keptXmr())['4abc'],undefined);
 });
+// 28 Dec 2026: a Solana-only account was opened while the main account was still scanning; back in the main account its bridge
+// said that this account has no Monero phrase.
+test('the error of another account is never shown for this one, and its scan goes on',async()=>{
+ const both=acc('1','Main'),solOnly={...acc('2','Solana only'),xmrSeed:'',xmr:''};let go;
+ const w=open(new Map(),{account:both,gate:new Promise(r=>{go=r;})});void w.pf.refresh();for(let i=0;i<40&&!w.opened.some(x=>x[0]==='sync');i++)await settle();
+ w.setAccount(solOnly);await w.pf.refresh();assert.match(w.pf.syncStatus().error,/no Monero wallet here/);
+ w.setAccount(both);void w.pf.refresh();assert.equal(w.pf.syncStatus().error,null);assert.equal(w.pf.syncStatus().syncing,true);
+ const bridge=w.pf.openBridge(MINT,'deposit');let refused=null;bridge.catch(e=>{refused=e;});await settle();assert.equal(refused,null,'the bridge waits for the scan');
+ go();await bridge;assert.equal(refused,null);assert.equal(w.pf.syncStatus().error,null);assert.equal(w.pf.heldTokens().length,1);
+ w.setAccount(solOnly);await w.pf.refresh();await assert.rejects(w.pf.openBridge(MINT,'deposit'),/no Monero wallet here/);assert.deepEqual(w.pf.heldTokens(),[]);
+});

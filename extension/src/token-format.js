@@ -80,18 +80,18 @@ export function createPrivateFormat({endpoint=PRIVATE_FORMAT_ENDPOINT,node=PRIVA
  // Solana signing: the account's own key in the extension; a website host passes signSol (Phantom), which returns the signed
  // transaction (a wallet may add its own compute-budget instructions; the bridge checks only the fee transfers it needs).
  const signTx=async(tx,a)=>{if(signSol)return signSol(tx,a);const key=importSol(a.solSecret);try{if(key.publicKey.toBase58()!==a.sol)throw Error('Selected Solana key differs.');tx.sign(key);}finally{key.secretKey.fill(0);}return tx;};
- let backend=null,holder=null,journalAcc=null,error='',loading=false,statusLine='',refreshQueued=false,holderAccount=null,bridgeBack=null;
+ let backend=null,holder=null,journalAcc=null,error='',errorOf=null,loading=false,statusLine='',refreshQueued=false,holderAccount=null,bridgeBack=null;
  // The last successful read (balances shown while the bridge restarts) and, while it is shown, when it was read.
  let lastGood=null,stale=null;
  const HELD_KEY='xmr20-monero-token-accounts';let heldSeen=null;
  const heldMap=v=>v&&typeof v==='object'&&!Array.isArray(v)?{...v}:{};
- void Promise.resolve().then(()=>store.get(HELD_KEY)).then(v=>{heldSeen=heldMap(v);if(error&&heldBefore())render();},()=>{});
+ void Promise.resolve().then(()=>store.get(HELD_KEY)).then(v=>{heldSeen=heldMap(v);if(accountError()&&heldBefore())render();},()=>{});
  const holdsTokens=()=>held().length>0||ready()&&assets().some(r=>(r.legacy??[]).some(l=>!l.claimed));
  const heldBefore=()=>Boolean(heldSeen?.[account()?.id]);
  const noteHeld=id=>{if(!id||!ready()||account()?.id!==id)return;const has=holdsTokens();if(heldSeen&&Boolean(heldSeen[id])===has)return;
   void Promise.resolve().then(()=>store.get(HELD_KEY)).then(v=>{const next=heldMap(v);if(Boolean(next[id])!==has){if(has)next[id]=1;else delete next[id];}heldSeen=next;return store.set(HELD_KEY,next);}).catch(()=>{});};
  // The tokens as last shown for each account, from the encrypted journal: listed while a newly opened wallet still syncs.
- let saved={id:null,rows:[]};const savedRows=()=>!ready()&&!error&&saved.id===account()?.id?saved.rows:[];
+ let saved={id:null,rows:[]};const savedRows=()=>!ready()&&!accountError()&&saved.id===account()?.id?saved.rows:[];
  const shownRows=(list,total)=>list.map(r=>({mint:r.mint,symbol:r.symbol,name:r.name,total:total(r)})).filter(r=>r.mint&&atomic(r.total)>0n);
  const validShown=v=>(Array.isArray(v)?v:[]).filter(r=>r&&typeof r.mint==='string'&&typeof r.symbol==='string'&&typeof r.name==='string'&&/^[1-9]\d{0,30}$/.test(r.total));
  async function loadShown(id){try{const rows=validShown((await journal.read()).shown?.[id]);if(account()?.id===id){saved={id,rows};if(savedRows().length)render();}}catch{/* refresh() reports a journal that cannot be read */}}
@@ -104,6 +104,8 @@ export function createPrivateFormat({endpoint=PRIVATE_FORMAT_ENDPOINT,node=PRIVA
  // still reads its own coins and checks the list against the chain; sending waits until that finishes.
  let early=null;
  function showEarly(a,status){if(account()?.id!==a.id||!backend||ready())return;holder=status;holderAccount=a.id;early={at:Date.now()};render();}
+ // The last error belongs to the account it happened in; no other account shows it.
+ const accountError=()=>errorOf===account()?.id?error:'';
  const network=()=>backend?.network||'offline-fakechain';const isStagenet=()=>network()==='stagenet';const isMainnet=()=>network()==='mainnet';const isRealChain=()=>isStagenet()||isMainnet();const features=()=>backend?.features||{mine:true,fund:true,bridge:true,credit:false,faucet:false,view:true};const nodeWord=()=>isMainnet()?'Monero node':isStagenet()?'stagenet node':'test daemon';const opWord=()=>isMainnet()?'bridge operator':'test operator';const idxWord=()=>isMainnet()?'bridge indexer':'test indexer';const confirmLater=()=>isRealChain()?`Confirmed after ${backend.confirmations} ${isMainnet()?'Monero':'stagenet'} blocks (about ${isMainnet()?20:30} minutes); refresh later.`:'Advance the chain to confirm.';
  // Success card (27 Oct premium UI): short summary + explorer links; #progress keeps the detailed text.
  const explorerTx=t=>isMainnet()?'https://xmrchain.net/tx/'+t:isStagenet()?'https://stagenet.xmrchain.net/tx/'+t:null;const shortA=a=>a&&a.length>24?a.slice(0,12)+'…'+a.slice(-8):(a||'');const confirmWhen=()=>isRealChain()?`About ${isMainnet()?20:30} minutes`:'After the next blocks';
@@ -144,7 +146,7 @@ export function createPrivateFormat({endpoint=PRIVATE_FORMAT_ENDPOINT,node=PRIVA
   for(const [id,w] of workers)if(id!==a.id){w.client.close();workers.delete(id);}
   if(workers.has(a.id))return workers.get(a.id);
   scanProg=null;scanFirst=Number(a.height)||0;scanLow=Infinity;
-  const client=workerClient('private-holder.worker.js',{onProgress:p=>{setStatus(p.text||'');trackScan(p);if(p?.phase==='pool-ready'&&p.status)showEarly(a,p.status);}});
+  const client=workerClient('private-holder.worker.js',{onProgress:p=>{if(account()?.id!==a.id)return;setStatus(p.text||'');trackScan(p);if(p?.phase==='pool-ready'&&p.status)showEarly(a,p.status);}});
   const w={client,tokenAddress:null,accountId:a.id};workers.set(a.id,w);
   try{const opened=await client.call('open',{seed:a.xmrSeed,owner:a.xmr,backend:endpoint,rpc:node||backend.rpcUrl,nativeStartHeight:Number(a.height)||0},240000,{idle:true});if(opened.addressCertificate)void postR('publishAddress',{certificate:opened.addressCertificate}).catch(()=>{});Object.assign(w,{tokenAddress:opened.tokenAddress,domain:opened.domain,shieldedAddress:opened.shieldedAddress,ownerKey:opened.ownerKey,nativeAddress:opened.nativeAddress,scheme:opened.scheme,engine:opened.engine,parameters:opened.parameters});return w;}
   catch(e){client.close();workers.delete(a.id);throw e;}}
@@ -152,8 +154,8 @@ export function createPrivateFormat({endpoint=PRIVATE_FORMAT_ENDPOINT,node=PRIVA
  async function register(a,tokenAddress,w=null){if(isRealChain())return post('register',{id:accountId(),sol:a.sol,xmr:w?.nativeAddress||a.xmr,tokenAddress});const keys=await oneShot('private-claim.worker.js','public-keys',{seed:a.xmrSeed,owner:a.xmr});return post('register',{id:accountId(),sol:a.sol,xmr:a.xmr,A:keys.A,B:keys.B,tokenAddress});}
  const current=()=>{const a=account();return a&&workers.get(a.id)?.tokenAddress&&holderAccount===a.id?workers.get(a.id):null;};
  const need=()=>{const w=current();if(!w)throw Error('The token wallet is still opening. Wait for the balances to load and try again.');if(early)throw Error('Still checking this wallet on this device. Sending opens when that finishes (a few minutes the first time).');return w;};
- async function refresh(){const a=account();if(!a)return;if(!a.xmrSeed||!a.sol){error='This account needs both a Monero recovery phrase and a Solana key for the token test.';backend=holder=null;render();return;}
-  if(loading){refreshQueued=true;return;}loading=true;error='';if(holderAccount!==a.id){holder=null;journalAcc=null;holderAccount=null;render();}
+ async function refresh(){const a=account();if(!a)return;if(!a.xmrSeed||!a.sol){error=a.xmrSeed?'This account has no Solana key in this wallet. Bridging needs a Solana and a Monero wallet in one account.':'This account has no Monero wallet here. Bridging needs a Solana and a Monero wallet in one account: open an account that has both.';errorOf=a.id;backend=holder=null;render();return;}
+  if(loading){refreshQueued=true;return;}loading=true;error='';errorOf=a.id;if(holderAccount!==a.id){holder=null;journalAcc=null;holderAccount=null;render();}
   // Render once the token wallet is open, so its addresses (receiveInfo) show before the first scan finishes.
   try{if(!journal.unlocked)await journal.unlock(secret());if(account()?.id!==a.id){if(!account())journal.lock();return;}
    if(saved.id!==a.id)await loadShown(a.id);
@@ -161,10 +163,10 @@ export function createPrivateFormat({endpoint=PRIVATE_FORMAT_ENDPOINT,node=PRIVA
    if(!backend.registered&&!LAZY_REGISTER){await register(a,w.tokenAddress,w);backend=await post('state',{id});}
    if(backend.tokenAddress&&backend.tokenAddress!==w.tokenAddress)throw Error('The test backend knows this install under a different token address.');
    const reserve=[...reservedNative(journal.account(await journal.read(),w.tokenAddress))];
-   holder=await w.client.call('sync',{reserveKeyImages:reserve,privateCoins:walletXmr()?.privateCoins},600000,{idle:true});if(account()?.id!==a.id)return;
+   holder=await w.client.call('sync',{reserveKeyImages:reserve,privateCoins:walletXmr()?.privateCoins},600000,{idle:true});if(account()?.id!==a.id)return;backend??=await post('state',{id});
    await reconcile(w,holder);journalAcc=journal.account(await journal.read(),w.tokenAddress);holderAccount=a.id;stale=null;early=null;lastGood={account:a.id,at:Date.now(),backend,holder,journalAcc};noteHeld(a.id);setStatus('');
    const rows=shownRows(held(),totalOf);if(saved.id!==a.id||JSON.stringify(rows)!==JSON.stringify(saved.rows))void saveShown(a.id,rows).catch(()=>{});}
-  catch(e){if(account()?.id===a.id){if(e.code==='bridge-unavailable'&&lastGood&&lastGood.account===a.id){backend=lastGood.backend;holder=lastGood.holder;journalAcc=lastGood.journalAcc;holderAccount=a.id;stale={at:lastGood.at,message:e.message};}else{error=e.message;holder=null;early=null;}}}
+  catch(e){if(account()?.id===a.id){if(e.code==='bridge-unavailable'&&lastGood&&lastGood.account===a.id){backend=lastGood.backend;holder=lastGood.holder;journalAcc=lastGood.journalAcc;holderAccount=a.id;stale={at:lastGood.at,message:e.message};}else{error=e.message;errorOf=a.id;holder=null;early=null;}}}
   finally{loading=false;if(account()?.id===a.id)render();if(refreshQueued){refreshQueued=false;void refresh();}}}
  // Journal reconciliation against the LOCAL replica (every record of every carrier): settled operations move to history;
  // signed carriers absent from the chain are re-sent AS-IS after a lookup; stale operations whose inputs were spent elsewhere
@@ -297,7 +299,7 @@ export function createPrivateFormat({endpoint=PRIVATE_FORMAT_ENDPOINT,node=PRIVA
  const shortMint=m=>m?m.slice(0,4)+'…'+m.slice(-4):'';
  const label=r=>assets().filter(x=>x.symbol===r.symbol).length>1?'On Monero · '+shortMint(r.mint):'On Monero';
  function rowsHTML(){if(!accountId())return '';
-  if(error)return !heldBefore()?'':`<button class="asset pf-asset pf-asset-error home-row" id="pf-error-row">${coinHTML(placeholder())}<span class="asset-info"><strong>XMR20 tokens</strong><small>${error===RESTARTING?'On Monero · Bridge restarting':'On Monero · Unavailable right now'}</small></span><span class="asset-value"><span class="pf-retry">Retry</span><small title="${esc(error)}">${esc(error===RESTARTING?'Back within a minute':error.slice(0,60))}</small></span></button>`;
+  if(accountError())return !heldBefore()?'':`<button class="asset pf-asset pf-asset-error home-row" id="pf-error-row">${coinHTML(placeholder())}<span class="asset-info"><strong>XMR20 tokens</strong><small>${error===RESTARTING?'On Monero · Bridge restarting':'On Monero · Unavailable right now'}</small></span><span class="asset-value"><span class="pf-retry">Retry</span><small title="${esc(error)}">${esc(error===RESTARTING?'Back within a minute':error.slice(0,60))}</small></span></button>`;
   const staleNote=stale&&ready()&&holdsTokens()?`<div class="empty" role="status" style="padding:6px 12px;font-size:11px;line-height:1.35;color:#c9a27e"><strong style="display:block;font-size:12px">Bridge restarting</strong>Balances as read at ${esc(new Date(stale.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}))}; they refresh when it is back, usually within a minute.</div>`:'';
   let html=savedRows().map((r,i)=>`<button class="asset pf-asset home-row" id="asset-saved-${i}">${coinHTML(r)}<span class="asset-info"><strong>${esc(r.name)}</strong><small title="${esc(amount(r.total))} ${esc(r.symbol)}">${esc(compactTokenBalance(r.total))} ${esc(r.symbol)}</small></span><span class="asset-value"><span class="asset-usd">${esc(usdOf(r.mint,r.total)??'')}</span><small>Updating</small></span></button>`).join('');held().forEach(r=>{const i=assets().indexOf(r),pend=pendingOf(r),total=totalOf(r),value=usdOf(r.mint,total);
    const waiting=pend.length+incomingOf(r).length,state=waiting?waiting+' pending':atomic(shOf(r))>0n?compactTokenBalance(shOf(r))+' private':'';
@@ -305,7 +307,7 @@ export function createPrivateFormat({endpoint=PRIVATE_FORMAT_ENDPOINT,node=PRIVA
   if(ready())assets().forEach((r,i)=>(r.legacy??[]).filter(l=>!l.claimed).forEach((l,j)=>{html+=`<button class="asset legacy-asset" id="asset-legacy-${i}-${j}"><span class="coin"><span class="coin-fallback">L</span></span><span class="asset-info"><strong>Legacy ${esc(r.symbol)} (not migrated)</strong><small>Previously bridged tokens · migrate to the new open format</small></span><span class="asset-value"><span title="${esc(amount(l.amount))} ${esc(r.symbol)}">${esc(compactTokenBalance(l.amount))} ${esc(r.symbol)}</span><small>Legacy</small></span></button>`;}));
   return staleNote+html;}
  // Monero-side scan state for the wallet's Monero row (shown as syncing on the Monero row itself).
- function syncStatus(){return {syncing:Boolean(accountId()&&!error&&!ready()),pct:scanPct(),error:error||null,restarting:Boolean(stale)||error===RESTARTING,staleAt:stale?.at??null};}
+ function syncStatus(){return {syncing:Boolean(accountId()&&!accountError()&&!ready()),pct:scanPct(),error:accountError()||null,restarting:Boolean(stale)||accountError()===RESTARTING,staleAt:stale?.at??null};}
  // Receive: this account's unified token address (known once the token wallet is open, before its first scan finishes).
  // Also the private address (xmr20p1…), known as soon as the token wallet is open (the website's wallet header shows it).
  function receiveInfo(){const a=account(),shielded=(a&&workers.get(a.id)?.shieldedAddress)||holder?.shieldedAddress||null;return {tokenAddress:(a&&workers.get(a.id)?.tokenAddress)||holder?.tokenAddress||null,privateAddress:shielded?shownPrivateAddress(shielded):null,...syncStatus()};}
@@ -344,7 +346,7 @@ export function createPrivateFormat({endpoint=PRIVATE_FORMAT_ENDPOINT,node=PRIVA
  const bridgeable=mint=>Boolean(mint&&(bridgeAsset(mint)||(backend?.features?.anyToken&&features().bridge!==false)||(!backend&&mint===KNOWN_BRIDGE_MINT)));
  // The bridge and send forms need this account's token wallet (keys and the bridge state); on a first open it is still syncing.
  async function waitReady(){const a=account();if(!a)return null;
-  for(let i=0;!(ready()&&current());i++){if(error)throw Error(error===RESTARTING?error:'Monero tokens are unavailable right now: '+error);if(i>=600)throw Error('Monero is still syncing. Try again in a minute.');const pct=scanPct();setProgress(`Monero is syncing${pct==null?'':' · '+pct+'%'}. This opens when it finishes…`);await new Promise(r=>setTimeout(r,1000));if(account()?.id!==a.id)return null;}
+  for(let i=0;!(ready()&&current());i++){if(accountError())throw Error(error===RESTARTING?error:'Monero tokens are unavailable right now: '+error);if(i>=600)throw Error('Monero is still syncing. Try again in a minute.');const pct=scanPct();setProgress(`Monero is syncing${pct==null?'':' · '+pct+'%'}. This opens when it finishes…`);await new Promise(r=>setTimeout(r,1000));if(account()?.id!==a.id)return null;}
   setProgress('');return a;}
  // `info` describes a launched token the bridge has not carried yet ({symbol, name, solanaBalance}); the bridge adds it on the
  // first deposit (multi-token bridge, features.anyToken).
@@ -357,7 +359,7 @@ export function createPrivateFormat({endpoint=PRIVATE_FORMAT_ENDPOINT,node=PRIVA
  async function openSend(mint,back=null){if(!await waitReady())return;const r=assets().find(x=>x.mint===mint);if(!r)throw Error('No such token on Monero.');bridgeBack=back;sendForm(r);}
  // A token from the saved list opens once the scan has confirmed it.
  async function openSaved(r){show(r.name,`${MARK}<p id="pf-wait" class="pf-hint" role="status"></p>`);const line=$('#pf-wait'),here=()=>line&&line===$('#pf-wait');
-  while(here()&&!(ready()&&current())){if(error){line.textContent='Monero tokens are unavailable right now: '+error;return;}const pct=scanPct();line.textContent=`Monero is syncing${pct==null?'':' · '+pct+'%'}. This opens when it finishes.`;await new Promise(done=>setTimeout(done,500));}
+  while(here()&&!(ready()&&current())){if(accountError()){line.textContent='Monero tokens are unavailable right now: '+error;return;}const pct=scanPct();line.textContent=`Monero is syncing${pct==null?'':' · '+pct+'%'}. This opens when it finishes.`;await new Promise(done=>setTimeout(done,500));}
   if(!here())return;const now=held().find(x=>x.mint===r.mint);if(now)detail(now);else line.textContent=`This account no longer holds ${r.symbol} on Monero.`;}
  // One sync of another account of this wallet, for “Sync all wallets”: its scan progress is saved as when it is open, and its
  // tokens are kept for the list. Nothing is sent and nothing is registered with the bridge.
